@@ -29,6 +29,19 @@ def test_marketplace_points_at_this_repo():
     assert (REPO / entry["source"] / "skills").is_dir()
 
 
+def test_plugin_component_paths_start_with_dot_slash():
+    plugin = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())
+    for key in ("skills", "agents", "commands", "hooks", "mcpServers", "lspServers"):
+        if key not in plugin:
+            continue
+        value = plugin[key]
+        paths = [value] if isinstance(value, str) else value
+        for path in paths:
+            if isinstance(path, str):
+                assert path.startswith("./"), f"{key}: {path!r} must start with ./"
+    assert (REPO / "skills").is_dir()
+
+
 WRAPPER = REPO / "bin" / "walkthrough"
 
 
@@ -70,7 +83,7 @@ def test_wrapper_runs_installed_cli_with_installed_renderer(tmp_path):
     assert res.returncode == 0, res.stderr
     bindir = data / "venv" / "bin"
     assert (bindir / "argv").read_text().splitlines() == [
-        "-m", "walkthrough", "validate", "two words"]
+        "-P", "-m", "walkthrough", "validate", "two words"]
     assert (bindir / "renderer").read_text() == str(data / "renderer")
 
 
@@ -88,7 +101,7 @@ def test_wrapper_works_through_a_symlink(tmp_path):
     link.symlink_to(WRAPPER)
     subprocess.run([str(link), "markdown"], check=True, env=script_env(tmp_path))
     assert (data / "venv" / "bin" / "argv").read_text().splitlines() == [
-        "-m", "walkthrough", "markdown"]
+        "-P", "-m", "walkthrough", "markdown"]
 
 
 def test_wrapper_exits_4_when_plugin_version_unreadable(tmp_path):

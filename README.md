@@ -68,6 +68,8 @@ Working on walkthrough itself, use the checkout directly:
 `plugin.json`'s `version` is the release version; keep `cli/pyproject.toml` equal
 to it (a test enforces this). Bumping it makes users rerun setup.
 
+The skills always run the installed copy, so after editing `cli/` or `renderer/` rerun `skills/walkthrough-setup/scripts/setup.sh --force` to see the change in a skill run.
+
 ## Use
 
     # inside the agent, ideally the session that built the feature

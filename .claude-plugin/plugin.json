@@ -7,6 +7,5 @@
   },
   "homepage": "https://github.com/NitzanLary/walkthrough",
   "repository": "https://github.com/NitzanLary/walkthrough",
-  "keywords": ["code-review", "walkthrough", "narration", "tts"],
-  "skills": "skills/"
+  "keywords": ["code-review", "walkthrough", "narration", "tts"]
 }

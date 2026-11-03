@@ -56,7 +56,7 @@ mkdir -p "$(dirname "$link")"
 if [ -e "$link" ] && [ ! -L "$link" ]; then
   echo "warning: $link exists and is not a symlink; leaving it alone (the skills call $WRAPPER directly)" >&2
 else
-  ln -sfn "$WRAPPER" "$link"
+  ln -sfn "$WRAPPER" "$link" || echo "warning: could not link $link; the skills call $WRAPPER directly" >&2
 fi
 case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
