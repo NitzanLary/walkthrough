@@ -2,8 +2,10 @@
 and setup.sh preflight. Nothing here installs packages or uses the network."""
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -98,3 +100,32 @@ def test_wrapper_exits_4_when_plugin_version_unreadable(tmp_path):
                          text=True, env=script_env(tmp_path))
     assert res.returncode == 4
     assert "cannot read version" in res.stderr
+
+
+SETUP = REPO / "skills" / "walkthrough-setup" / "scripts" / "setup.sh"
+
+
+def test_every_skill_has_frontmatter_matching_its_directory():
+    skills = sorted((REPO / "skills").glob("*/SKILL.md"))
+    assert {p.parent.name for p in skills} == {"walkthrough", "walkthrough-setup"}
+    for path in skills:
+        m = re.match(r"---\n(.*?)\n---\n", path.read_text(), re.S)
+        assert m, f"{path} has no frontmatter"
+        fields = dict(line.split(":", 1) for line in m.group(1).splitlines() if ":" in line)
+        assert fields["name"].strip() == path.parent.name
+        assert fields["description"].strip()
+
+
+def test_setup_without_node_exits_4_before_creating_anything(tmp_path):
+    # PATH holds only what setup.sh needs up to its Node check — no node, no npm.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("readlink", "dirname", "sed", "head"):
+        (tools / name).symlink_to(shutil.which(name))
+    (tools / "python3").symlink_to(sys.executable)
+    env = script_env(tmp_path, PATH=str(tools))
+    res = subprocess.run([shutil.which("bash"), str(SETUP)], capture_output=True,
+                         text=True, env=env)
+    assert res.returncode == 4, res.stderr
+    assert "Node.js >= 18" in res.stderr
+    assert not (tmp_path / "data").exists()
