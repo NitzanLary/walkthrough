@@ -1,6 +1,8 @@
 """Plugin packaging: manifests, skill frontmatter, the bin/walkthrough wrapper
 and setup.sh preflight. Nothing here installs packages or uses the network."""
 import json
+import os
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -22,3 +24,65 @@ def test_marketplace_points_at_this_repo():
     [entry] = market["plugins"]
     assert entry["name"] == plugin["name"] == market["name"] == "walkthrough"
     assert (REPO / entry["source"] / "skills").is_dir()
+
+
+WRAPPER = REPO / "bin" / "walkthrough"
+
+
+def script_env(tmp_path: Path, **extra: str) -> dict[str, str]:
+    """Isolated env: temp HOME and data root, no inherited WALKTHROUGH_RENDERER."""
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path),
+           "WALKTHROUGH_HOME": str(tmp_path / "data")}
+    env.update(extra)
+    return env
+
+
+def fake_install(tmp_path: Path) -> Path:
+    """A finished DATA dir whose venv python records its argv and renderer env."""
+    data = tmp_path / "data" / plugin_version()
+    python = data / "venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text(
+        "#!/usr/bin/env bash\n"
+        'here=$(dirname "$0")\n'
+        'printf "%s\\n" "$@" > "$here/argv"\n'
+        'printf "%s" "$WALKTHROUGH_RENDERER" > "$here/renderer"\n')
+    python.chmod(0o755)
+    (data / ".ok").touch()
+    return data
+
+
+def test_wrapper_without_setup_exits_4_with_hint(tmp_path):
+    res = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True,
+                         env=script_env(tmp_path))
+    assert res.returncode == 4
+    assert f"not set up for plugin v{plugin_version()}" in res.stderr
+    assert "walkthrough-setup" in res.stderr
+
+
+def test_wrapper_runs_installed_cli_with_installed_renderer(tmp_path):
+    data = fake_install(tmp_path)
+    res = subprocess.run([str(WRAPPER), "validate", "two words"], capture_output=True,
+                         text=True, env=script_env(tmp_path))
+    assert res.returncode == 0, res.stderr
+    bindir = data / "venv" / "bin"
+    assert (bindir / "argv").read_text().splitlines() == [
+        "-m", "walkthrough", "validate", "two words"]
+    assert (bindir / "renderer").read_text() == str(data / "renderer")
+
+
+def test_wrapper_keeps_a_preset_renderer(tmp_path):
+    data = fake_install(tmp_path)
+    subprocess.run([str(WRAPPER), "view"], check=True,
+                   env=script_env(tmp_path, WALKTHROUGH_RENDERER="/dev/renderer"))
+    assert (data / "venv" / "bin" / "renderer").read_text() == "/dev/renderer"
+
+
+def test_wrapper_works_through_a_symlink(tmp_path):
+    data = fake_install(tmp_path)
+    link = tmp_path / "localbin" / "walkthrough"
+    link.parent.mkdir()
+    link.symlink_to(WRAPPER)
+    subprocess.run([str(link), "markdown"], check=True, env=script_env(tmp_path))
+    assert (data / "venv" / "bin" / "argv").read_text().splitlines() == [
+        "-m", "walkthrough", "markdown"]
