@@ -129,3 +129,20 @@ def test_setup_without_node_exits_4_before_creating_anything(tmp_path):
     assert res.returncode == 4, res.stderr
     assert "Node.js >= 18" in res.stderr
     assert not (tmp_path / "data").exists()
+
+
+def test_setup_without_usable_python_exits_4(tmp_path):
+    # python3 exists but is unusable (stands in for one lacking venv/ensurepip).
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("readlink", "dirname", "sed", "head"):
+        (tools / name).symlink_to(shutil.which(name))
+    bash = shutil.which("bash")
+    stub = tools / "python3"
+    stub.write_text(f"#!{bash}\nexit 1\n")
+    stub.chmod(0o755)
+    env = script_env(tmp_path, PATH=str(tools))
+    res = subprocess.run([bash, str(SETUP)], capture_output=True, text=True, env=env)
+    assert res.returncode == 4, res.stderr
+    assert "Python >= 3.11" in res.stderr
+    assert not (tmp_path / "data").exists()

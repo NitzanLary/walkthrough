@@ -19,12 +19,12 @@ die() { echo "walkthrough-setup: $*" >&2; exit 4; }
 PY=
 for candidate in python3 python3.13 python3.12 python3.11; do
   if command -v "$candidate" >/dev/null 2>&1 &&
-     "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+     "$candidate" -c 'import sys, venv, ensurepip; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
     PY=$(command -v "$candidate")
     break
   fi
 done
-[ -n "$PY" ] || die "Python >= 3.11 not found (tried python3, python3.13, python3.12, python3.11)"
+[ -n "$PY" ] || die "Python >= 3.11 with the venv module not found (tried python3, python3.13, python3.12, python3.11; on Debian/Ubuntu install python3-venv)"
 command -v node >/dev/null 2>&1 || die "Node.js >= 18 not found on PATH"
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' ||
   die "Node.js >= 18 required, found $(node --version)"
