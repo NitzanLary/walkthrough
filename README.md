@@ -18,9 +18,11 @@ GitHub Copilot CLI:
 
 Then ask the agent to run the `walkthrough-setup` skill (or run
 `skills/walkthrough-setup/scripts/setup.sh` from the plugin directory). It needs
-Python ≥ 3.11 and Node.js ≥ 18, installs the CLI and renderer under
-`~/.local/share/walkthrough/<version>/` (`$WALKTHROUGH_HOME` overrides the
-root), and links `~/.local/bin/walkthrough`. Rerun it after updating the plugin.
+Python ≥ 3.11 with the `venv` module (`python3-venv` on Debian/Ubuntu) and
+Node.js ≥ 18 with npm, installs the CLI and renderer under
+`${XDG_DATA_HOME:-~/.local/share}/walkthrough/<version>/` (`$WALKTHROUGH_HOME`
+overrides the `walkthrough` root), and links `~/.local/bin/walkthrough`. Rerun
+it after updating the plugin.
 
 If you previously copied `skills/walkthrough/` into a repo's `.claude/skills/`,
 delete that copy: a project-level skill with the same name shadows the plugin's.
