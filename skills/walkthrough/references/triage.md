@@ -57,7 +57,8 @@ it at hand-off.
 ## The fix wave
 
 1. Apply every `FIX` in one edit pass over `.walkthrough/walkthrough.json`.
-2. Rerun `walkthrough validate`, at most 3 attempts, then `walkthrough markdown`.
+2. Rerun `WT validate`, at most 3 attempts, then `WT markdown` (`WT` is the
+   wrapper path from step 0 of `SKILL.md`).
 3. Stop. There is no second listener pass. If `validate` still exits 2
    after the cap, do not narrate: hand off the remaining errors with this
    file.
