@@ -2,6 +2,7 @@
 and setup.sh preflight. Nothing here installs packages or uses the network."""
 import json
 import os
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -32,7 +33,7 @@ WRAPPER = REPO / "bin" / "walkthrough"
 def script_env(tmp_path: Path, **extra: str) -> dict[str, str]:
     """Isolated env: temp HOME and data root, no inherited WALKTHROUGH_RENDERER."""
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path),
-           "WALKTHROUGH_HOME": str(tmp_path / "data")}
+           "WALKTHROUGH_HOME": str(tmp_path / "data"), "TTS_PROVIDER": "fake"}
     env.update(extra)
     return env
 
@@ -86,3 +87,14 @@ def test_wrapper_works_through_a_symlink(tmp_path):
     subprocess.run([str(link), "markdown"], check=True, env=script_env(tmp_path))
     assert (data / "venv" / "bin" / "argv").read_text().splitlines() == [
         "-m", "walkthrough", "markdown"]
+
+
+def test_wrapper_exits_4_when_plugin_version_unreadable(tmp_path):
+    bindir = tmp_path / "plugin" / "bin"
+    bindir.mkdir(parents=True)
+    for name in ("walkthrough", "_paths.sh"):
+        shutil.copy2(REPO / "bin" / name, bindir / name)
+    res = subprocess.run([str(bindir / "walkthrough"), "--help"], capture_output=True,
+                         text=True, env=script_env(tmp_path))
+    assert res.returncode == 4
+    assert "cannot read version" in res.stderr
