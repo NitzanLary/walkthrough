@@ -43,9 +43,16 @@ Verify by running the thing, not by reasoning about it — see the camera note b
 
 ## The project
 
-- `skills/walkthrough/` — the planning skill. `/walkthrough` writes `.walkthrough/walkthrough.json`,
+- `.claude-plugin/` — plugin + marketplace manifests. `plugin.json` `version` is the release version;
+  `cli/pyproject.toml` must match it (`cli/tests/test_plugin.py` enforces this).
+- `skills/walkthrough/` — the planning skill. `/walkthrough:walkthrough` writes `.walkthrough/walkthrough.json`,
   then has a fresh subagent read it blind and triages the result into `.walkthrough/review/findings.md`
-  before narrating. Its prompts live in `skills/walkthrough/references/`.
+  before narrating. Its prompts live in `skills/walkthrough/references/`. It calls the CLI only through
+  `bin/walkthrough`.
+- `skills/walkthrough-setup/` — one-time `scripts/setup.sh`: installs `cli/` + `renderer/` into
+  `${WALKTHROUGH_HOME:-~/.local/share/walkthrough}/<version>/`, never into the plugin dir.
+- `bin/walkthrough` — wrapper: exits 4 until setup ran, then runs the installed CLI with
+  `WALKTHROUGH_RENDERER` set. `bin/_paths.sh` holds the path logic both scripts share.
 - `cli/` — the `walkthrough` CLI: `validate`, `markdown`, `narrate`, `view`, `studio`, `render`, `clean`.
   Exit codes: 0 ok, 2 validation failure, 3 provider error, 4 tooling missing.
 - `renderer/` — Remotion 4.0.515 (zod pinned to 4.4.3 to match). Camera math in `src/lib/timeline.ts`.

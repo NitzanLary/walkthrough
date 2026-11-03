@@ -4,10 +4,27 @@ Narrated code walkthroughs planned by the coding agent that wrote the change.
 
 ## Install
 
-    cd cli && pip install -e .
-    cd renderer && npm install
+Install the plugin, then run its setup skill once.
 
-Copy `skills/walkthrough/` into your repo's `.claude/skills/` (or symlink).
+Claude Code:
+
+    /plugin marketplace add NitzanLary/walkthrough
+    /plugin install walkthrough@walkthrough
+
+GitHub Copilot CLI:
+
+    copilot plugin marketplace add NitzanLary/walkthrough
+    copilot plugin install walkthrough@walkthrough
+
+Then ask the agent to run the `walkthrough-setup` skill (or run
+`skills/walkthrough-setup/scripts/setup.sh` from the plugin directory). It needs
+Python ≥ 3.11 and Node.js ≥ 18, installs the CLI and renderer under
+`~/.local/share/walkthrough/<version>/` (`$WALKTHROUGH_HOME` overrides the
+root), and links `~/.local/bin/walkthrough`. Rerun it after updating the plugin.
+
+If you previously copied `skills/walkthrough/` into a repo's `.claude/skills/`,
+delete that copy: a project-level skill with the same name shadows the plugin's.
+
 Create `.env` in the repo you review:
 
     TTS_PROVIDER=elevenlabs        # elevenlabs | openai | kokoro | fake
@@ -39,10 +56,20 @@ another provider is not: remove it or set a Kokoro voice. `narrate --check`
 loads the model and synthesizes one sample, which proves both files and the
 voice.
 
+### Development
+
+Working on walkthrough itself, use the checkout directly:
+
+    cd cli && pip install -e .
+    cd renderer && npm install
+
+`plugin.json`'s `version` is the release version; keep `cli/pyproject.toml` equal
+to it (a test enforces this). Bumping it makes users rerun setup.
+
 ## Use
 
-    # inside Claude Code, ideally the session that built the feature
-    /walkthrough --base main
+    # inside the agent, ideally the session that built the feature
+    /walkthrough:walkthrough --base main
 
     # later, from a shell
     walkthrough render             # → .walkthrough/out.mp4
