@@ -164,48 +164,211 @@ def test_setup_without_usable_python_exits_4(tmp_path):
 def stub_toolchain(tmp_path: Path) -> tuple[dict[str, str], Path]:
     """PATH led by stand-ins for python3, node and npm, so setup.sh runs to the
     end without installing anything. Returns the env and the log of the pip
-    and npm calls it made."""
+    and npm calls it made.
+
+    Knobs, all environment variables: NODE_VERSION is what `node --version`
+    prints; NPM_FAILS_WITH makes `npm ci` print a flood of warnings, then that
+    error, and fail; RENDERER_EXIT is the exit status of the installed
+    renderer's vite and remotion."""
     tools = tmp_path / "tools"
     tools.mkdir()
+    (tmp_path / "tmp").mkdir()
     bash = shutil.which("bash")
     # Passes the preflight; `-m venv DIR` leaves a copy of itself as DIR's python.
+    # Like the real tools, pip and npm cache downloads under HOME unless told not
+    # to. pip builds cli/ in a subprocess that never sees --no-cache-dir, so, as
+    # with the real one, only the environment variable keeps the cache away.
     (tools / "python3").write_text(
         f"#!{bash}\n"
         'case "$1 ${2:-}" in\n'
         '  "-c "*) exit 0 ;;\n'
         '  "-m venv") mkdir -p "$3/bin" && cp "$0" "$3/bin/python" ;;\n'
-        '  *) echo "python $*" >> "$CALLS" ;;\n'
+        '  *) echo "python $*" >> "$CALLS"\n'
+        '     case " $* " in *" pip "*) [ -n "${PIP_NO_CACHE_DIR:-}" ] || mkdir -p "$HOME/.cache/pip" ;; esac ;;\n'
         "esac\n")
-    (tools / "node").write_text(f"#!{bash}\nexit 0\n")
-    (tools / "npm").write_text(f'#!{bash}\necho "npm $*" >> "$CALLS"\n')
+    (tools / "node").write_text(f"#!{bash}\n" 'echo "${NODE_VERSION:-v20.11.0}"\n')
+    # A successful `npm ci` leaves the two entry points setup.sh smoke-checks.
+    (tools / "npm").write_text(
+        f"#!{bash}\n"
+        'echo "npm $*" >> "$CALLS"\n'
+        'cache=$HOME/.npm\n'
+        'while [ $# -gt 0 ]; do\n'
+        '  if [ "$1" = --cache ]; then cache=$2; fi\n'
+        "  shift\n"
+        "done\n"
+        'mkdir -p "$cache/_cacache"\n'
+        'if [ -n "${NPM_FAILS_WITH:-}" ]; then\n'
+        '  for i in $(seq 400); do echo "npm WARN tar TAR_ENTRY_ERROR ENOENT $i"; done\n'
+        '  echo "npm ERR! $NPM_FAILS_WITH"\n'
+        "  exit 134\n"
+        "fi\n"
+        "mkdir -p node_modules/.bin\n"
+        "for tool in vite remotion; do\n"
+        f"  printf '#!{bash}\\nexit \"${{RENDERER_EXIT:-0}}\"\\n' > node_modules/.bin/$tool\n"
+        "  chmod +x node_modules/.bin/$tool\n"
+        "done\n")
     for name in ("python3", "node", "npm"):
         (tools / name).chmod(0o755)
     calls = tmp_path / "calls"
-    env = script_env(tmp_path, PATH=f"{tools}:{os.environ['PATH']}", CALLS=str(calls))
+    env = script_env(tmp_path, PATH=f"{tools}:{os.environ['PATH']}", CALLS=str(calls),
+                     TMPDIR=str(tmp_path / "tmp"))
     return env, calls
+
+
+def run_setup(env: dict[str, str], *flags: str) -> subprocess.CompletedProcess:
+    return subprocess.run([shutil.which("bash"), str(SETUP), *flags],
+                          capture_output=True, text=True, env=env)
+
+
+NPM_CI = "npm ci --omit=dev --no-audit --no-fund --loglevel=error --cache TMP/npm-cache"
 
 
 def test_setup_installs_kokoro_only_on_request_and_keeps_it_on_a_rebuild(tmp_path):
     env, calls = stub_toolchain(tmp_path)
     plain = f"python -m pip install --quiet {REPO}/cli"
     extra = f"{plain}[kokoro]"
+    build_dir = re.escape(f"{tmp_path}/data/{plugin_version()}.tmp-") + r"\d+"
 
     def run(*flags: str) -> list[str]:
-        res = subprocess.run([shutil.which("bash"), str(SETUP), *flags],
-                             capture_output=True, text=True, env=env)
+        res = run_setup(env, *flags)
         assert res.returncode == 0, res.stderr
-        return [c for c in calls.read_text().splitlines() if " pip " in c or c.startswith("npm")]
+        return [re.sub(build_dir, "TMP", c) for c in calls.read_text().splitlines()
+                if " pip " in c or c.startswith("npm")]
 
-    assert run() == [plain, "npm ci --no-audit --no-fund"]
+    # Test-only renderer packages are left out of an install.
+    assert run() == [plain, NPM_CI]
     # An existing install gains the extra in place: no second npm ci.
-    assert run("--kokoro") == [plain, "npm ci --no-audit --no-fund", extra]
-    assert run() == [plain, "npm ci --no-audit --no-fund", extra]  # nothing left to do
-    assert run("--force")[-2:] == [extra, "npm ci --no-audit --no-fund"]
+    assert run("--kokoro") == [plain, NPM_CI, extra]
+    assert run() == [plain, NPM_CI, extra]  # nothing left to do
+    assert run("--force")[-2:] == [extra, NPM_CI]
 
 
 def test_setup_rejects_an_unknown_flag_and_names_the_real_ones(tmp_path):
-    res = subprocess.run([shutil.which("bash"), str(SETUP), "--kokoro", "--bogus"],
-                         capture_output=True, text=True, env=script_env(tmp_path))
+    res = run_setup(script_env(tmp_path), "--kokoro", "--bogus")
     assert res.returncode == 2
-    assert "--force" in res.stderr and "--kokoro" in res.stderr
+    for name in ("--force", "--kokoro", "--prefix", "WALKTHROUGH_HOME"):
+        assert name in res.stderr
     assert not (tmp_path / "data").exists()
+
+
+def test_setup_prefix_is_remembered_so_the_wrapper_needs_no_variable(tmp_path):
+    env, calls = stub_toolchain(tmp_path)
+    del env["WALKTHROUGH_HOME"]
+    big = tmp_path / "big disk" / "wt"
+
+    res = run_setup(env, "--prefix", str(big))
+
+    assert res.returncode == 0, res.stderr
+    assert (big / plugin_version() / ".ok").is_file()
+    assert not (tmp_path / ".local" / "share" / "walkthrough").exists()
+    assert list((tmp_path / "tmp").iterdir()) == []  # the install log of a good run
+    calls.unlink()
+    subprocess.run([str(WRAPPER), "validate"], check=True, env=env)
+    assert calls.read_text().splitlines() == ["python -P -m walkthrough validate"]
+
+
+def test_walkthrough_home_overrides_a_remembered_prefix(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+    del env["WALKTHROUGH_HOME"]
+    assert run_setup(env, "--prefix", str(tmp_path / "big")).returncode == 0
+
+    res = subprocess.run([str(WRAPPER), "validate"], capture_output=True, text=True,
+                         env={**env, "WALKTHROUGH_HOME": str(tmp_path / "elsewhere")})
+
+    assert res.returncode == 4
+    assert "not set up" in res.stderr
+
+
+def test_setup_refuses_a_prefix_that_walkthrough_home_would_override(tmp_path):
+    env, _ = stub_toolchain(tmp_path)  # WALKTHROUGH_HOME is tmp_path/data
+
+    res = run_setup(env, "--prefix", str(tmp_path / "big"))
+
+    assert res.returncode == 2
+    assert "WALKTHROUGH_HOME" in res.stderr
+    assert not (tmp_path / "big").exists() and not (tmp_path / "data").exists()
+
+
+def test_setup_keeps_pip_and_npm_download_caches_out_of_the_home_directory(tmp_path):
+    env, _ = stub_toolchain(tmp_path)  # HOME is tmp_path
+
+    assert run_setup(env).returncode == 0
+    assert run_setup(env, "--kokoro").returncode == 0  # pip into the existing venv
+
+    assert not (tmp_path / ".npm").exists() and not (tmp_path / ".cache").exists()
+    install = tmp_path / "data" / plugin_version()
+    assert sorted(p.name for p in install.iterdir()) == [".kokoro", ".ok", "renderer", "venv"]
+
+
+def test_setup_succeeds_when_the_command_link_cannot_be_made(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+    (tmp_path / ".local").write_text("")  # a file where the directory must go
+
+    res = run_setup(env)
+
+    assert res.returncode == 0, res.stderr
+    assert "could not link" in res.stderr
+    assert f"walkthrough v{plugin_version()} ready" in res.stdout
+
+
+def test_setup_says_what_to_do_when_the_prefix_cannot_be_recorded(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+    del env["WALKTHROUGH_HOME"]
+    (tmp_path / ".config").write_text("")  # a file where the directory must go
+    big = tmp_path / "big"
+
+    res = run_setup(env, "--prefix", str(big))
+
+    assert res.returncode == 4
+    assert f"WALKTHROUGH_HOME={big}" in res.stderr
+
+
+def test_setup_reports_a_failed_npm_install_briefly_and_leaves_nothing_behind(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+    del env["WALKTHROUGH_HOME"]
+    big = tmp_path / "big"
+
+    res = run_setup({**env, "NPM_FAILS_WITH": "registry timed out"}, "--prefix", str(big))
+
+    assert res.returncode == 1
+    assert len((res.stdout + res.stderr).splitlines()) < 40
+    assert "npm ERR! registry timed out" in res.stderr  # the tail of the log
+    assert "TAR_ENTRY_ERROR" not in res.stderr  # warnings stay in the log file
+    assert "--prefix" in res.stderr
+    [log] = (tmp_path / "tmp").iterdir()
+    assert str(log) in res.stderr
+    assert "TAR_ENTRY_ERROR ENOENT 1\n" in log.read_text()
+    assert not big.exists()
+    # A failed attempt must not redirect the wrapper to a directory with no install.
+    assert not (tmp_path / ".config" / "walkthrough" / "home").exists()
+
+
+def test_setup_names_the_quota_when_npm_dies_with_errno_122(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+
+    plain = run_setup({**env, "NPM_FAILS_WITH": "registry timed out"})
+    quota = run_setup({**env, "NPM_FAILS_WITH": "Unknown system error -122, mkdir"})
+
+    assert "over quota" in quota.stderr
+    assert "over quota" not in plain.stderr
+
+
+def test_setup_fails_when_a_renderer_entry_point_does_not_start(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+
+    res = run_setup({**env, "RENDERER_EXIT": "1"})
+
+    assert res.returncode == 4
+    assert "smoke check failed" in res.stderr and "renderer" in res.stderr
+
+
+def test_setup_accepts_node_19_but_says_it_is_outside_the_supported_lines(tmp_path):
+    env, _ = stub_toolchain(tmp_path)
+
+    lts = run_setup({**env, "NODE_VERSION": "v20.11.0"}, "--force")
+    odd = run_setup({**env, "NODE_VERSION": "v19.0.0"}, "--force")
+    old = run_setup({**env, "NODE_VERSION": "v16.20.2"}, "--force")
+
+    assert (lts.returncode, odd.returncode, old.returncode) == (0, 0, 4)
+    assert "v19.0.0" in odd.stdout and "v20.11.0" not in lts.stdout
+    assert "Node.js >= 18 required, found v16.20.2" in old.stderr
