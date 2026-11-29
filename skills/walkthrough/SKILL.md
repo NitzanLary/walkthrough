@@ -228,9 +228,11 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
       failure, not a finished walkthrough: skip `view`, which needs the audio,
       say so, and give the fix — create `.env` in the repo root as the
       `walkthrough-setup` output describes, then run `WT narrate` and
-      `WT view`. The markdown is a complete text walkthrough on its own, so
-      still report its path. Never run `narrate --check` or any other paid
-      call on your own.
+      `WT view`. If the message says it could not import the kokoro extra,
+      the fix is different: the user runs the `walkthrough-setup` skill
+      asking for Kokoro, which adds the local narrator to the install. The
+      markdown is a complete text walkthrough on its own, so still report its
+      path. Never run `narrate --check` or any other paid call on your own.
     - `view` exits 4 when port 3000 is taken or the install broke; its message
       names the fix. If the port is taken, the user stops the earlier
       `walkthrough view`; otherwise they rerun the `walkthrough-setup` skill.
