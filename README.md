@@ -18,11 +18,21 @@ GitHub Copilot CLI:
 
 Then ask the agent to run the `walkthrough-setup` skill (or run
 `skills/walkthrough-setup/scripts/setup.sh` from the plugin directory). It needs
-Python ≥ 3.11 with the `venv` module (`python3-venv` on Debian/Ubuntu) and
-Node.js ≥ 18 with npm, installs the CLI and renderer under
-`${XDG_DATA_HOME:-~/.local/share}/walkthrough/<version>/` (`$WALKTHROUGH_HOME`
-overrides the `walkthrough` root), and links `~/.local/bin/walkthrough`. Rerun
-it after updating the plugin.
+Python ≥ 3.11 with the `venv` module (`python3-venv` on Debian/Ubuntu),
+Node.js 18 or ≥ 20 with npm, and about 520 MB of disk in 26,000 files (about
+700 MB with the Kokoro narrator). It
+installs the CLI and renderer under
+`${XDG_DATA_HOME:-~/.local/share}/walkthrough/<version>/` and links
+`~/.local/bin/walkthrough`. Rerun it after updating the plugin.
+
+If your home directory is small or has a quota, install somewhere else:
+
+    skills/walkthrough-setup/scripts/setup.sh --prefix /path/with/room
+
+Setup records that directory in `~/.config/walkthrough/home`, so the
+`walkthrough` command finds the install with nothing to export.
+`$WALKTHROUGH_HOME`, when set, wins over both that file and the default. Setup
+keeps pip's and npm's download caches out of your home directory too.
 
 If you previously copied `skills/walkthrough/` into a repo's `.claude/skills/`,
 delete that copy: a project-level skill with the same name shadows the plugin's.

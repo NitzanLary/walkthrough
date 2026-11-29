@@ -50,8 +50,10 @@ Verify by running the thing, not by reasoning about it — see the camera note b
   before narrating. Its prompts live in `skills/walkthrough/references/`. It calls the CLI only through
   `bin/walkthrough`.
 - `skills/walkthrough-setup/` — one-time `scripts/setup.sh`: installs `cli/` + `renderer/` into
-  `${WALKTHROUGH_HOME:-${XDG_DATA_HOME:-~/.local/share}/walkthrough}/<version>/`, never into the plugin dir.
-  `--kokoro` adds the `kokoro` extra to that install.
+  `<root>/<version>/`, never into the plugin dir. `<root>` is `$WALKTHROUGH_HOME`, else the directory
+  `--prefix` recorded in `~/.config/walkthrough/home`, else `${XDG_DATA_HOME:-~/.local/share}/walkthrough`.
+  `--kokoro` adds the `kokoro` extra to that install. It runs `npm ci --omit=dev`, so a package that
+  `view`, `studio` or `render` loads must be in the renderer's `dependencies`, not `devDependencies`.
 - `bin/walkthrough` — wrapper: exits 4 until setup ran, then runs the installed CLI with
   `WALKTHROUGH_RENDERER` set. `bin/_paths.sh` holds the path logic both scripts share.
 - `cli/` — the `walkthrough` CLI: `validate`, `markdown`, `narrate`, `view`, `studio`, `render`, `clean`.

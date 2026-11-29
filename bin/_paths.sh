@@ -7,5 +7,14 @@ if [ -z "$WT_VERSION" ]; then
   echo "walkthrough: cannot read version from $PLUGIN_ROOT/.claude-plugin/plugin.json" >&2
   exit 4
 fi
-WT_DATA_ROOT=${WALKTHROUGH_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/walkthrough}
+# Where installs live: WALKTHROUGH_HOME, else the directory `setup.sh --prefix`
+# recorded in WT_HOME_FILE, else the XDG data dir.
+WT_HOME_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/walkthrough/home
+WT_DATA_ROOT=${WALKTHROUGH_HOME:-}
+if [ -z "$WT_DATA_ROOT" ] && [ -f "$WT_HOME_FILE" ]; then
+  IFS= read -r WT_DATA_ROOT < "$WT_HOME_FILE" || true
+fi
+if [ -z "$WT_DATA_ROOT" ]; then
+  WT_DATA_ROOT=${XDG_DATA_HOME:-$HOME/.local/share}/walkthrough
+fi
 WT_DATA=$WT_DATA_ROOT/$WT_VERSION
