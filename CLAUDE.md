@@ -73,6 +73,12 @@ user has asked for it in this session.** Use `TTS_PROVIDER=fake` for any pipelin
 produces realistic timings without spending, and `narrate --dry-run` prices a real run without
 calling anything.
 
+`TTS_PROVIDER=kokoro` synthesizes locally and bills nothing, so it is safe to
+run. It loads a 325 MB model, though: tests must never build it against real
+model files. They install a stand-in `kokoro_onnx` module instead (the `kokoro`
+fixture in `cli/tests/test_providers.py`), and skip unless the venv has the
+extra — `pip install -e 'cli[kokoro]'`.
+
 **Reverting a fix to prove a test catches it re-arms the bug.** Issue #22 was the CLI reading
 `.env` from where the package is installed rather than from the working repo. Stashing that fix
 and re-running the suite made the old code find this repo's own `.env` — `TTS_PROVIDER=elevenlabs`

@@ -10,7 +10,7 @@ Narrated code walkthroughs planned by the coding agent that wrote the change.
 Copy `skills/walkthrough/` into your repo's `.claude/skills/` (or symlink).
 Create `.env` in the repo you review:
 
-    TTS_PROVIDER=elevenlabs        # elevenlabs | openai | fake
+    TTS_PROVIDER=elevenlabs        # elevenlabs | openai | kokoro | fake
     TTS_API_KEY=...                # or ELEVENLABS_API_KEY / OPENAI_API_KEY
     # optional overrides (defaults: eleven_multilingual_v2, George):
     # TTS_MODEL=eleven_multilingual_v2
@@ -19,6 +19,22 @@ Create `.env` in the repo you review:
 It is read from the working directory, then the repository root — wherever the
 CLI itself is installed. `--env-file PATH` overrides both; anything already
 exported in the shell wins over all of them.
+
+To narrate locally instead, with no key, no network call and no bill, use
+[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Install the extra,
+download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from its
+[releases page](https://github.com/thewh1teagle/kokoro-onnx/releases) — the CLI
+never downloads them — and point `.env` at both:
+
+    cd cli && pip install -e '.[kokoro]'
+
+    TTS_PROVIDER=kokoro
+    KOKORO_MODEL_PATH=/path/to/kokoro-v1.0.onnx
+    KOKORO_VOICES_PATH=/path/to/voices-v1.0.bin
+    # TTS_VOICE_ID=af_heart        # optional: any voice in the voices file
+
+`TTS_API_KEY` and `TTS_MODEL` are ignored. `narrate --check` loads the model
+and synthesizes one sample, which proves both files and the voice.
 
 ## Use
 
@@ -59,6 +75,7 @@ synthesized, retried and failed clips.
 
 `narrate` synthesizes 2 chapters at a time; a 429 from the provider drops the
 run to one at a time and honors `Retry-After` rather than failing the chapter.
+Kokoro synthesizes one chapter at a time whatever `-j` says.
 Each finished chapter is checkpointed into `walkthrough.json`, so an interrupted
 or partly failed run keeps what landed and the rerun pays only for the rest.
 `render` writes to a temp file and moves it into place only on success, so a
