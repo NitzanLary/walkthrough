@@ -21,20 +21,23 @@ CLI itself is installed. `--env-file PATH` overrides both; anything already
 exported in the shell wins over all of them.
 
 To narrate locally instead, with no key, no network call and no bill, use
-[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Install the extra,
-download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from its
-[releases page](https://github.com/thewh1teagle/kokoro-onnx/releases) — the CLI
-never downloads them — and point `.env` at both:
+[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Install the extra:
 
     cd cli && pip install -e '.[kokoro]'
+
+Download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from its
+[releases page](https://github.com/thewh1teagle/kokoro-onnx/releases) — the CLI
+never downloads them — and point `.env` at both:
 
     TTS_PROVIDER=kokoro
     KOKORO_MODEL_PATH=/path/to/kokoro-v1.0.onnx
     KOKORO_VOICES_PATH=/path/to/voices-v1.0.bin
     # TTS_VOICE_ID=af_heart        # optional: any voice in the voices file
 
-`TTS_API_KEY` and `TTS_MODEL` are ignored. `narrate --check` loads the model
-and synthesizes one sample, which proves both files and the voice.
+`TTS_API_KEY` and `TTS_MODEL` are ignored. A `TTS_VOICE_ID` left over from
+another provider is not: remove it or set a Kokoro voice. `narrate --check`
+loads the model and synthesizes one sample, which proves both files and the
+voice.
 
 ## Use
 
