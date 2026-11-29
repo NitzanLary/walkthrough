@@ -222,8 +222,8 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
     The commands fail independently, so report what succeeded rather than only
     the last error:
     - `markdown` needs nothing beyond the validated plan.
-    - `narrate` exits 3 when no TTS key is configured. The markdown is a
-      complete text walkthrough on its own, so still report its path.
+    - `narrate` exits 3 when the TTS provider is not configured. The markdown
+      is a complete text walkthrough on its own, so still report its path.
     - `view` exits 4 when Node is missing, the renderer has no
       `node_modules`, or port 3000 is taken; its message names the fix. Report
       the markdown path and omit the player URL, even if `curl` reached

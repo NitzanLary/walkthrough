@@ -67,6 +67,19 @@ def test_get_narrator_accepts_provider_specific_key(monkeypatch):
     assert get_narrator().provider == "elevenlabs"
 
 
+def test_get_narrator_kokoro_needs_no_key(monkeypatch):
+    import walkthrough.narrator.kokoro as mod
+
+    class Built:
+        provider = "kokoro"
+
+    monkeypatch.setattr(mod, "KokoroNarrator", Built)  # never load a model here
+    monkeypatch.setenv("TTS_PROVIDER", "kokoro")
+    for var in ("TTS_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    assert isinstance(get_narrator(), Built)
+
+
 def test_narrate_end_to_end_fake_and_cache_hit(repo, monkeypatch):
     base = commit_file(repo, "greet.py", "")
     head = commit_file(repo, "greet.py", AFTER)
@@ -155,6 +168,15 @@ def test_missing_key_names_the_env_path_checked(repo):
     assert res.returncode == 3
     assert str(repo / ".env") in res.stderr
     assert "(not found)" in res.stderr
+
+
+def test_kokoro_without_a_model_path_names_the_variable_and_the_env_checked(repo):
+    env = _clean_env(repo) | {"TTS_PROVIDER": "kokoro"}
+    res = subprocess.run(["walkthrough", "narrate", "--check"], cwd=repo,
+                         capture_output=True, text=True, env=env)
+    assert res.returncode == 3
+    assert "KOKORO_MODEL_PATH" in res.stderr
+    assert str(repo / ".env") in res.stderr
 
 
 def test_secret_value_is_never_echoed(repo):

@@ -76,8 +76,12 @@ def get_narrator() -> Narrator:
     if provider == "fake":
         from .fake import FakeNarrator
         return FakeNarrator()
+    if provider == "kokoro":
+        from .kokoro import KokoroNarrator
+        return KokoroNarrator()
     if provider not in _KEY_FALLBACK:
-        raise ValueError(f"unknown TTS_PROVIDER {provider!r} (elevenlabs | openai | fake)")
+        raise ValueError(f"unknown TTS_PROVIDER {provider!r} "
+                         f"(elevenlabs | openai | kokoro | fake)")
     key = os.environ.get("TTS_API_KEY") or os.environ.get(_KEY_FALLBACK[provider])
     if not key:
         raise MissingKeyError(f"TTS_API_KEY (or {_KEY_FALLBACK[provider]})")
