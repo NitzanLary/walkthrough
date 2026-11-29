@@ -33,19 +33,25 @@ class KokoroNarrator:
         try:
             import soundfile
             from kokoro_onnx import Kokoro
-        except ImportError as e:
+        except (ImportError, OSError) as e:
             # The import's own message stays in: "not installed" and "installed
-            # but broken" need different fixes.
+            # but broken" need different fixes. OSError is soundfile failing to
+            # load the libsndfile library.
             raise ValueError(
                 f"TTS_PROVIDER=kokoro could not import the kokoro extra ({e}) — "
                 f"install it with `pip install -e '.[kokoro]'` in cli/") from e
         self._soundfile = soundfile
         # Loaded here, not on first use: a bad file or voice then fails once,
         # before narrate's retry loop can repeat it for every chapter.
-        self._kokoro = Kokoro(str(model_path), str(voices_path))
+        try:
+            self._kokoro = Kokoro(str(model_path), str(voices_path))
+            voices = self._kokoro.get_voices()
+        except Exception as e:
+            raise ValueError(
+                f"could not load the Kokoro model files — check KOKORO_MODEL_PATH "
+                f"({model_path}) and KOKORO_VOICES_PATH ({voices_path}): {e}") from e
         self.model = model_path.stem
         self.voice_id = os.environ.get("TTS_VOICE_ID", DEFAULT_VOICE)
-        voices = self._kokoro.get_voices()
         if self.voice_id not in voices:
             raise ValueError(f"TTS_VOICE_ID {self.voice_id!r} is not one of the "
                              f"{len(voices)} voices in {voices_path}")

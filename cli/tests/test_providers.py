@@ -201,6 +201,18 @@ def test_kokoro_names_a_missing_file_and_where_to_download_it(kokoro, tmp_path):
     assert "github.com/thewh1teagle/kokoro-onnx/releases" in str(e.value)
 
 
+def test_kokoro_reports_model_files_that_do_not_load(kokoro, tmp_path, monkeypatch):
+    def refuse(self, model_path, voices_path):
+        raise RuntimeError("INVALID_PROTOBUF : Load model failed")
+
+    monkeypatch.setattr(kokoro, "__init__", refuse)
+    with pytest.raises(ValueError) as e:
+        KokoroNarrator()
+    assert "INVALID_PROTOBUF" in str(e.value)
+    assert str(tmp_path / "kokoro-v1.0.onnx") in str(e.value)
+    assert str(tmp_path / "voices-v1.0.bin") in str(e.value)
+
+
 def test_kokoro_rejects_an_unknown_voice_before_any_chapter(kokoro, monkeypatch):
     monkeypatch.setenv("TTS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb")  # an ElevenLabs id
     with pytest.raises(ValueError) as e:
@@ -223,6 +235,22 @@ def test_kokoro_import_failure_keeps_the_real_reason(kokoro, monkeypatch):
         KokoroNarrator()
     assert "cannot import name 'Kokoro'" in str(e.value)
     assert isinstance(e.value.__cause__, ImportError)
+
+
+def test_kokoro_reports_a_soundfile_that_cannot_load_its_library(kokoro, monkeypatch):
+    import builtins
+    real_import = builtins.__import__
+
+    def without_libsndfile(name, *args, **kwargs):
+        if name == "soundfile":
+            raise OSError("sndfile library not found")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", without_libsndfile)
+    with pytest.raises(ValueError) as e:
+        KokoroNarrator()
+    assert "sndfile library not found" in str(e.value)
+    assert "pip install -e '.[kokoro]'" in str(e.value)
 
 
 def test_kokoro_synthesizes_one_clip_at_a_time(kokoro, tmp_path):
