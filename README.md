@@ -40,9 +40,14 @@ CLI itself is installed. `--env-file PATH` overrides both; anything already
 exported in the shell wins over all of them.
 
 To narrate locally instead, with no key, no network call and no bill, use
-[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Install the extra:
+[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). It is an optional part
+of the install, because it pulls in onnxruntime. Add it by running setup with
+`--kokoro` (ask the agent to run `walkthrough-setup` with Kokoro, or from the
+plugin directory):
 
-    cd cli && pip install -e '.[kokoro]'
+    skills/walkthrough-setup/scripts/setup.sh --kokoro
+
+An install that has it keeps it when setup rebuilds.
 
 Download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from its
 [releases page](https://github.com/thewh1teagle/kokoro-onnx/releases) — the CLI
@@ -62,7 +67,7 @@ voice.
 
 Working on walkthrough itself, use the checkout directly:
 
-    cd cli && pip install -e .
+    cd cli && pip install -e .         # add '.[kokoro]' for the local narrator
     cd renderer && npm install
 
 `plugin.json`'s `version` is the release version; keep `cli/pyproject.toml` equal

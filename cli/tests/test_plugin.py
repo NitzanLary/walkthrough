@@ -159,3 +159,53 @@ def test_setup_without_usable_python_exits_4(tmp_path):
     assert res.returncode == 4, res.stderr
     assert "Python >= 3.11" in res.stderr
     assert not (tmp_path / "data").exists()
+
+
+def stub_toolchain(tmp_path: Path) -> tuple[dict[str, str], Path]:
+    """PATH led by stand-ins for python3, node and npm, so setup.sh runs to the
+    end without installing anything. Returns the env and the log of the pip
+    and npm calls it made."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    bash = shutil.which("bash")
+    # Passes the preflight; `-m venv DIR` leaves a copy of itself as DIR's python.
+    (tools / "python3").write_text(
+        f"#!{bash}\n"
+        'case "$1 ${2:-}" in\n'
+        '  "-c "*) exit 0 ;;\n'
+        '  "-m venv") mkdir -p "$3/bin" && cp "$0" "$3/bin/python" ;;\n'
+        '  *) echo "python $*" >> "$CALLS" ;;\n'
+        "esac\n")
+    (tools / "node").write_text(f"#!{bash}\nexit 0\n")
+    (tools / "npm").write_text(f'#!{bash}\necho "npm $*" >> "$CALLS"\n')
+    for name in ("python3", "node", "npm"):
+        (tools / name).chmod(0o755)
+    calls = tmp_path / "calls"
+    env = script_env(tmp_path, PATH=f"{tools}:{os.environ['PATH']}", CALLS=str(calls))
+    return env, calls
+
+
+def test_setup_installs_kokoro_only_on_request_and_keeps_it_on_a_rebuild(tmp_path):
+    env, calls = stub_toolchain(tmp_path)
+    plain = f"python -m pip install --quiet {REPO}/cli"
+    extra = f"{plain}[kokoro]"
+
+    def run(*flags: str) -> list[str]:
+        res = subprocess.run([shutil.which("bash"), str(SETUP), *flags],
+                             capture_output=True, text=True, env=env)
+        assert res.returncode == 0, res.stderr
+        return [c for c in calls.read_text().splitlines() if " pip " in c or c.startswith("npm")]
+
+    assert run() == [plain, "npm ci --no-audit --no-fund"]
+    # An existing install gains the extra in place: no second npm ci.
+    assert run("--kokoro") == [plain, "npm ci --no-audit --no-fund", extra]
+    assert run() == [plain, "npm ci --no-audit --no-fund", extra]  # nothing left to do
+    assert run("--force")[-2:] == [extra, "npm ci --no-audit --no-fund"]
+
+
+def test_setup_rejects_an_unknown_flag_and_names_the_real_ones(tmp_path):
+    res = subprocess.run([shutil.which("bash"), str(SETUP), "--kokoro", "--bogus"],
+                         capture_output=True, text=True, env=script_env(tmp_path))
+    assert res.returncode == 2
+    assert "--force" in res.stderr and "--kokoro" in res.stderr
+    assert not (tmp_path / "data").exists()

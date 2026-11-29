@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-time install of the walkthrough CLI and renderer into a version-keyed data
-# dir outside the plugin. Safe to rerun; --force rebuilds.
+# dir outside the plugin. Safe to rerun; --force rebuilds; --kokoro adds the
+# local Kokoro narrator.
 set -euo pipefail
 PLUGIN_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && pwd)
 # shellcheck source=../../../bin/_paths.sh
@@ -8,11 +9,14 @@ PLUGIN_ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../.." && p
 WRAPPER=$PLUGIN_ROOT/bin/walkthrough
 
 force=0
-case "${1:-}" in
-  "") ;;
-  --force) force=1 ;;
-  *) echo "usage: setup.sh [--force]" >&2; exit 2 ;;
-esac
+kokoro=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) force=1 ;;
+    --kokoro) kokoro=1 ;;
+    *) echo "usage: setup.sh [--force] [--kokoro]" >&2; exit 2 ;;
+  esac
+done
 
 die() { echo "walkthrough-setup: $*" >&2; exit 4; }
 
@@ -30,15 +34,29 @@ node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)'
   die "Node.js >= 18 required, found $(node --version)"
 command -v npm >/dev/null 2>&1 || die "npm not found on PATH (it ships with Node.js >= 18)"
 
+# The extra pulls in onnxruntime, so it is opt-in — but once an install has it,
+# a rebuild keeps it without being asked again.
+had_kokoro=0
+if [ -f "$WT_DATA/.kokoro" ]; then had_kokoro=1; kokoro=1; fi
+cli=$PLUGIN_ROOT/cli
+if [ "$kokoro" = 1 ]; then cli="$cli[kokoro]"; fi
+
 if [ -f "$WT_DATA/.ok" ] && [ "$force" = 0 ]; then
-  echo "walkthrough v$WT_VERSION already set up at $WT_DATA"
+  if [ "$kokoro" = 1 ] && [ "$had_kokoro" = 0 ]; then
+    echo "Adding the Kokoro narrator to walkthrough v$WT_VERSION at $WT_DATA"
+    "$WT_DATA/venv/bin/python" -m pip install --quiet "$cli"
+    touch "$WT_DATA/.kokoro"
+  else
+    echo "walkthrough v$WT_VERSION already set up at $WT_DATA"
+  fi
 else
   echo "Installing walkthrough v$WT_VERSION into $WT_DATA"
   mkdir -p "$WT_DATA_ROOT"
   tmp=$WT_DATA.tmp-$$
   trap 'rm -rf "$tmp"' EXIT
   "$PY" -m venv "$tmp/venv"
-  "$tmp/venv/bin/python" -m pip install --quiet "$PLUGIN_ROOT/cli"
+  "$tmp/venv/bin/python" -m pip install --quiet "$cli"
+  if [ "$kokoro" = 1 ]; then touch "$tmp/.kokoro"; fi
   mkdir -p "$tmp/renderer"
   tar -C "$PLUGIN_ROOT/renderer" \
       --exclude=./node_modules --exclude=./out \
@@ -69,12 +87,28 @@ cat <<'EOF'
 
 Narration needs a TTS key. Create .env in the repo you review:
 
-    TTS_PROVIDER=elevenlabs        # elevenlabs | openai | fake
+    TTS_PROVIDER=elevenlabs        # elevenlabs | openai | kokoro | fake
     TTS_API_KEY=...                # or ELEVENLABS_API_KEY / OPENAI_API_KEY
     # optional overrides (defaults: eleven_multilingual_v2, George):
     # TTS_MODEL=eleven_multilingual_v2
     # TTS_VOICE_ID=JBFqnCBsd6RMkjVDRZzb
+
 EOF
+if [ "$kokoro" = 1 ]; then
+  cat <<'EOF'
+Or narrate locally with Kokoro, which needs no key. Download kokoro-v1.0.onnx
+and voices-v1.0.bin from https://github.com/thewh1teagle/kokoro-onnx/releases
+and use these lines instead:
+
+    TTS_PROVIDER=kokoro
+    KOKORO_MODEL_PATH=/path/to/kokoro-v1.0.onnx
+    KOKORO_VOICES_PATH=/path/to/voices-v1.0.bin
+
+EOF
+else
+  echo "To narrate locally with no key instead, rerun this script with --kokoro."
+  echo
+fi
 
 for dir in "$WT_DATA_ROOT"/*/; do
   [ -d "$dir" ] || continue

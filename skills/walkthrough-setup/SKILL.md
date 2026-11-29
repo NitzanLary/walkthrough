@@ -10,7 +10,9 @@ Run the bundled setup script and report what it printed.
 1. Run `bash <this skill's directory>/scripts/setup.sh`. It needs Python ≥ 3.11,
    Node.js ≥ 18 and network access for pip and npm. It takes a few minutes on the first run, and
    a rerun with nothing to do returns at once. Pass `--force` only when the user
-   asks to rebuild a broken install.
+   asks to rebuild a broken install. Pass `--kokoro` only when the user asks for
+   local narration or Kokoro: it adds the local narrator to the install, and an
+   install that has it keeps it on later runs.
 2. Show the user the script's output. On success the last line starts with
    `walkthrough v<version> ready` — report it and the `.env` instructions above
    it. Exit 4 names a missing tool and the version it needs. Any other non-zero exit is

@@ -39,7 +39,8 @@ class KokoroNarrator:
             # load the libsndfile library.
             raise ValueError(
                 f"TTS_PROVIDER=kokoro could not import the kokoro extra ({e}) — "
-                f"install it with `pip install -e '.[kokoro]'` in cli/") from e
+                f"install it with `pip install -e '.[kokoro]'` in cli/, or with "
+                f"`setup.sh --kokoro` for a plugin install") from e
         self._soundfile = soundfile
         # Loaded here, not on first use: a bad file or voice then fails once,
         # before narrate's retry loop can repeat it for every chapter.
