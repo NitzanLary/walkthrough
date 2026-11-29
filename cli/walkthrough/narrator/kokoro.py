@@ -34,9 +34,11 @@ class KokoroNarrator:
             import soundfile
             from kokoro_onnx import Kokoro
         except ImportError as e:
+            # The import's own message stays in: "not installed" and "installed
+            # but broken" need different fixes.
             raise ValueError(
-                f"TTS_PROVIDER=kokoro needs the kokoro extra ({e.name} is not "
-                f"installed) — run `pip install -e '.[kokoro]'` in cli/") from None
+                f"TTS_PROVIDER=kokoro could not import the kokoro extra ({e}) — "
+                f"install it with `pip install -e '.[kokoro]'` in cli/") from e
         self._soundfile = soundfile
         # Loaded here, not on first use: a bad file or voice then fails once,
         # before narrate's retry loop can repeat it for every chapter.

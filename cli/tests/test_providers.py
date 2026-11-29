@@ -216,6 +216,15 @@ def test_kokoro_without_the_extra_names_the_install_command(kokoro, monkeypatch)
     assert "pip install -e '.[kokoro]'" in str(e.value)
 
 
+def test_kokoro_import_failure_keeps_the_real_reason(kokoro, monkeypatch):
+    # Installed but broken: the module is there, the name is not.
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.ModuleType("kokoro_onnx"))
+    with pytest.raises(ValueError) as e:
+        KokoroNarrator()
+    assert "cannot import name 'Kokoro'" in str(e.value)
+    assert isinstance(e.value.__cause__, ImportError)
+
+
 def test_kokoro_synthesizes_one_clip_at_a_time(kokoro, tmp_path):
     n = KokoroNarrator()
     threads = [threading.Thread(target=n.synthesize,
