@@ -1,0 +1,14 @@
+{
+  "name": "walkthrough",
+  "description": "Marketplace for the walkthrough plugin",
+  "owner": {
+    "name": "Nitzan Lary"
+  },
+  "plugins": [
+    {
+      "name": "walkthrough",
+      "description": "Narrated, ordered code walkthroughs of a branch, planned by the coding agent that wrote the change: markdown, audio, and an in-browser player.",
+      "source": "./"
+    }
+  ]
+}

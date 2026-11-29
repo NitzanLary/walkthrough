@@ -226,6 +226,7 @@ def test_kokoro_without_the_extra_names_the_install_command(kokoro, monkeypatch)
     with pytest.raises(ValueError) as e:
         KokoroNarrator()
     assert "pip install -e '.[kokoro]'" in str(e.value)
+    assert "setup.sh --kokoro" in str(e.value)  # the fix for a plugin install
 
 
 def test_kokoro_import_failure_keeps_the_real_reason(kokoro, monkeypatch):

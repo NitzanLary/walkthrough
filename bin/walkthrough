@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs the walkthrough CLI installed by the walkthrough-setup skill.
+set -euo pipefail
+PLUGIN_ROOT=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
+# shellcheck source=_paths.sh
+. "$PLUGIN_ROOT/bin/_paths.sh"
+
+if [ ! -f "$WT_DATA/.ok" ]; then
+  echo "walkthrough is not set up for plugin v$WT_VERSION — run the walkthrough-setup skill (or $PLUGIN_ROOT/skills/walkthrough-setup/scripts/setup.sh)" >&2
+  exit 4
+fi
+
+export WALKTHROUGH_RENDERER=${WALKTHROUGH_RENDERER:-$WT_DATA/renderer}
+# The venv was built in a temp dir and moved, so its console-script shebangs are stale.
+# -P keeps the reviewed repo's files (the current directory) off sys.path.
+exec "$WT_DATA/venv/bin/python" -P -m walkthrough "$@"

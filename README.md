@@ -4,10 +4,29 @@ Narrated code walkthroughs planned by the coding agent that wrote the change.
 
 ## Install
 
-    cd cli && pip install -e .
-    cd renderer && npm install
+Install the plugin, then run its setup skill once.
 
-Copy `skills/walkthrough/` into your repo's `.claude/skills/` (or symlink).
+Claude Code:
+
+    /plugin marketplace add NitzanLary/walkthrough
+    /plugin install walkthrough@walkthrough
+
+GitHub Copilot CLI:
+
+    copilot plugin marketplace add NitzanLary/walkthrough
+    copilot plugin install walkthrough@walkthrough
+
+Then ask the agent to run the `walkthrough-setup` skill (or run
+`skills/walkthrough-setup/scripts/setup.sh` from the plugin directory). It needs
+Python ≥ 3.11 with the `venv` module (`python3-venv` on Debian/Ubuntu) and
+Node.js ≥ 18 with npm, installs the CLI and renderer under
+`${XDG_DATA_HOME:-~/.local/share}/walkthrough/<version>/` (`$WALKTHROUGH_HOME`
+overrides the `walkthrough` root), and links `~/.local/bin/walkthrough`. Rerun
+it after updating the plugin.
+
+If you previously copied `skills/walkthrough/` into a repo's `.claude/skills/`,
+delete that copy: a project-level skill with the same name shadows the plugin's.
+
 Create `.env` in the repo you review:
 
     TTS_PROVIDER=elevenlabs        # elevenlabs | openai | kokoro | fake
@@ -21,9 +40,14 @@ CLI itself is installed. `--env-file PATH` overrides both; anything already
 exported in the shell wins over all of them.
 
 To narrate locally instead, with no key, no network call and no bill, use
-[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). Install the extra:
+[Kokoro](https://github.com/thewh1teagle/kokoro-onnx). It is an optional part
+of the install, because it pulls in onnxruntime. Add it by running setup with
+`--kokoro` (ask the agent to run `walkthrough-setup` with Kokoro, or from the
+plugin directory):
 
-    cd cli && pip install -e '.[kokoro]'
+    skills/walkthrough-setup/scripts/setup.sh --kokoro
+
+An install that has it keeps it when setup rebuilds.
 
 Download `kokoro-v1.0.onnx` and `voices-v1.0.bin` from its
 [releases page](https://github.com/thewh1teagle/kokoro-onnx/releases) — the CLI
@@ -39,10 +63,22 @@ another provider is not: remove it or set a Kokoro voice. `narrate --check`
 loads the model and synthesizes one sample, which proves both files and the
 voice.
 
+### Development
+
+Working on walkthrough itself, use the checkout directly:
+
+    cd cli && pip install -e .         # add '.[kokoro]' for the local narrator
+    cd renderer && npm install
+
+`plugin.json`'s `version` is the release version; keep `cli/pyproject.toml` equal
+to it (a test enforces this). Bumping it makes users rerun setup.
+
+The skills always run the installed copy, so after editing `cli/` or `renderer/` rerun `skills/walkthrough-setup/scripts/setup.sh --force` to see the change in a skill run.
+
 ## Use
 
-    # inside Claude Code, ideally the session that built the feature
-    /walkthrough --base main
+    # inside the agent, ideally the session that built the feature
+    /walkthrough:walkthrough --base main
 
     # later, from a shell
     walkthrough render             # → .walkthrough/out.mp4
