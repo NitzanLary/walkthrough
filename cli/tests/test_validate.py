@@ -371,3 +371,17 @@ def test_small_example_fits_its_own_budget():
     wt = Walkthrough.model_validate(data)
     assert check_total_budget(wt, default_budget_s(wt)) == []
     assert check_narration_budget(wt) == []
+
+
+def test_small_example_obeys_step_caps():
+    data = json.loads((REPO / "skills/walkthrough/examples/small.json").read_text())
+    wt = Walkthrough.model_validate(data)
+    assert check_zoom_span(wt) == []
+    assert [st.id for st in wt.steps() if len(st.narration.split()) > 45] == []
+
+
+def test_small_example_has_a_multi_step_part():
+    data = json.loads((REPO / "skills/walkthrough/examples/small.json").read_text())
+    wt = Walkthrough.model_validate(data)
+    assert any(len(part.steps) >= 2 for part in wt.parts)
+    assert any(st.action == "highlight" for st in wt.steps())

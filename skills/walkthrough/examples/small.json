@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "meta": {
     "repo": "demo-api",
     "base": "main",
@@ -32,54 +32,122 @@
       "old_path": null
     }
   ],
-  "chapters": [
+  "parts": [
     {
-      "id": "c01",
+      "id": "p01",
       "title": "Overview",
-      "action": "overview",
-      "file": null,
-      "focus": null,
-      "narration": "This change adds per-key rate limiting to the public API. A new token-bucket module backs a request middleware that returns 429 when a key runs dry."
+      "steps": [
+        {
+          "id": "p01s01",
+          "action": "overview",
+          "file": null,
+          "focus": null,
+          "narration": "Before this change, one client sending requests too fast could exhaust the public API for everyone else. The answer gives each API key a steady allowance and turns the rest away."
+        }
+      ]
     },
     {
-      "id": "c02",
-      "title": "The TokenBucket type",
-      "action": "zoom",
-      "file": "api/rate_limit.py",
-      "focus": { "start": 8, "end": 24, "anchor": "class TokenBucket:" },
-      "narration": "TokenBucket holds a capacity, a refill rate, and a timestamp. Each take refills it by elapsed time, then spends one token if one is available."
+      "id": "p02",
+      "title": "A bucket of tokens",
+      "steps": [
+        {
+          "id": "p02s01",
+          "action": "zoom",
+          "file": "api/rate_limit.py",
+          "focus": {
+            "start": 8,
+            "end": 22,
+            "anchor": "class TokenBucket:"
+          },
+          "narration": "How do you count an allowance that refills? This class, at the top of the new rate limit module, is a bucket of tokens. It starts full and refills at a steady rate, up to its capacity."
+        },
+        {
+          "id": "p02s02",
+          "action": "highlight",
+          "file": "api/rate_limit.py",
+          "focus": {
+            "start": 15,
+            "end": 22,
+            "anchor": "def take(self) -> bool:"
+          },
+          "narration": "Nothing refills the bucket in the background. Instead, the take method, highlighted here, catches up when asked: it adds tokens for the time since its last call, up to capacity, then spends a whole token if there is one."
+        }
+      ]
     },
     {
-      "id": "c03",
-      "title": "Per-key bucket registry",
-      "action": "scroll",
-      "file": "api/rate_limit.py",
-      "focus": { "start": 27, "end": 41, "anchor": "class RateLimiter:" },
-      "narration": "RateLimiter maps each API key to its own bucket, created on first sight. A lock guards the plain dict, sized for one process."
+      "id": "p03",
+      "title": "One bucket per key",
+      "steps": [
+        {
+          "id": "p03s01",
+          "action": "scroll",
+          "file": "api/rate_limit.py",
+          "focus": {
+            "start": 25,
+            "end": 39,
+            "anchor": "class RateLimiter:"
+          },
+          "narration": "One shared bucket would let a client drain everyone's allowance, the problem we started with. So just below, this second class, the limiter, keeps a bucket for each key, made the first time that key appears."
+        }
+      ]
     },
     {
-      "id": "c04",
-      "title": "Wiring into the middleware",
-      "action": "show",
-      "file": "api/app.py",
-      "focus": { "start": 31, "end": 44, "anchor": "@app.middleware(\"http\")" },
-      "narration": "The middleware reads the API key header and asks the limiter for a token. A rejection short-circuits with 429 and a Retry-After header."
+      "id": "p04",
+      "title": "Where requests meet the limiter",
+      "steps": [
+        {
+          "id": "p04s01",
+          "action": "show",
+          "file": "api/app.py",
+          "focus": {
+            "start": 31,
+            "end": 41,
+            "anchor": "@app.middleware(\"http\")"
+          },
+          "narration": "The limiter only matters if every request passes through it. That happens here, in the app: this middleware runs before every route. It reads the API key header and asks the limiter for a token."
+        },
+        {
+          "id": "p04s02",
+          "action": "highlight",
+          "file": "api/app.py",
+          "focus": {
+            "start": 35,
+            "end": 40,
+            "anchor": "if not allowed:"
+          },
+          "narration": "When that key's bucket is empty, these lines stop the request before any route runs. The client gets status 429, too many requests, and a header saying how long to wait."
+        }
+      ]
     },
     {
-      "id": "c05",
-      "title": "Tests",
-      "action": "show",
-      "file": "tests/test_rate_limit.py",
-      "focus": { "start": 1, "end": 18, "anchor": "import time" },
-      "narration": "The tests freeze time to check refill arithmetic, exhaust a bucket to hit the 429 path, and confirm distinct keys use distinct buckets."
+      "id": "p05",
+      "title": "How the tests pin it down",
+      "steps": [
+        {
+          "id": "p05s01",
+          "action": "show",
+          "file": "tests/test_rate_limit.py",
+          "focus": {
+            "start": 1,
+            "end": 18,
+            "anchor": "import time"
+          },
+          "narration": "Refill takes real time, and tests should not wait for it. So this new test file swaps in a clock each test moves by hand. The tests check refill, drain a key to a 429, and show two keys never share a bucket."
+        }
+      ]
     },
     {
-      "id": "c06",
-      "title": "Wrap-up",
-      "action": "closing",
-      "file": null,
-      "focus": null,
-      "narration": "Per-key limits now live in one module, wired through a single middleware and covered by time-controlled tests."
+      "id": "p06",
+      "title": "How the pieces fit",
+      "steps": [
+        {
+          "id": "p06s01",
+          "action": "closing",
+          "file": null,
+          "focus": null,
+          "narration": "So one client can no longer exhaust the API for everyone: each key draws on its own refilling bucket, checked before any route runs."
+        }
+      ]
     }
   ]
 }

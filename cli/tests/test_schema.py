@@ -156,3 +156,18 @@ def test_skill_md_points_only_at_files_that_exist():
     assert {"examples/small.json", "references/listener-prompt.md",
             "references/triage.md"} <= refs
     assert [r for r in sorted(refs) if not (skill / r).exists()] == []
+
+
+def test_skill_md_states_the_enforced_numbers():
+    text = (REPO / "skills/walkthrough/SKILL.md").read_text()
+    for number in ("0.9", "90, 900", "45 words", "15 lines", "30 lines"):
+        assert number in text, number
+
+
+def test_skill_md_states_the_story_rules():
+    text = (REPO / "skills/walkthrough/SKILL.md").read_text()
+    for phrase in ("Open each part with its hook", "says what is on screen",
+                   "Every move gives its reason", "Link back to an earlier part",
+                   "Explain a hard line by what it does for the program",
+                   "State the idea before its name", "## Sample narration"):
+        assert phrase in text, phrase

@@ -5,13 +5,15 @@ description: Plan a narrated, ordered walkthrough of the current branch's diff, 
 
 # Narrated code walkthrough
 
-You are a senior engineer walking a teammate through this branch. Explain what
-the change does and why it is shaped this way. Do not evaluate correctness, do
-not hunt bugs, do not reassure.
+You are a senior engineer telling a teammate the story of this branch: what
+was wrong or missing, the idea that fixes it, and how the code carries that
+idea out. The teammate is fluent in the language but new to this codebase
+and to this change, and watches once without pausing. Do not evaluate
+correctness, do not hunt bugs, do not reassure.
 
 **Invocation:** `/walkthrough:walkthrough [--base REF] [--budget SECONDS]`
 (Claude Code namespaces plugin skills; other harnesses may list it as `/walkthrough`).
-`base` defaults to `main`. `budget` defaults to `clamp(changed_lines * 0.45, 60, 600)`
+`base` defaults to `main`. `budget` defaults to `clamp(changed_lines * 0.9, 90, 900)`
 seconds, where `changed_lines` = `meta.stats.added + meta.stats.removed` — the
 part of the diff that survives step 3, not the raw `git diff <base>...HEAD --stat`
 total. Compute it once step 3 has settled which files are in.
@@ -48,31 +50,66 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    `.walkthroughignore` file in the repo root (gitignore syntax). List every
    excluded path in `meta.skipped`.
 
-4. **Order chapters** by this priority:
-   1. Intent and entry point — what triggered the change; the public surface that is hit
-   2. Data types, schemas, migrations, config shape
-   3. Core logic, in call order
-   4. Wiring: DI, routes, CLI flags, feature flags
-   5. Tests, grouped; describe what they assert, not line by line
-   6. Incidental changes (renames, cleanup) as one combined chapter
+4. **Tell it as a story.** Group steps into parts, and order the parts the
+   way a newcomer comes to understand the idea, not by kind of code:
+   1. *Overview* (one `overview` step): the problem from the viewer's side.
+      What was missing or wrong before, why it matters, and the shape of the
+      answer in one sentence. No list of files.
+   2. The problem made concrete, in the code or behavior where it shows.
+   3. The central idea of the answer.
+   4. The path through the code: follow one concrete example, such as one
+      request or one key press, in call order.
+   5. Edge cases.
+   6. How the tests show it works: what they assert, not line by line.
+   7. Incidental changes (renames, cleanup) as one brief part.
+   8. *Closing* (one `closing` step): return to the opening problem and say
+      how the pieces fit together.
 
-5. **Compress to the budget.** Estimate ~2.3 narrated words per second (435 ms
-   per word — the measured voice, which runs slower than the nominal rate). Merge
-   repetitive hunks into one chapter and name the pattern. Never narrate line by
-   line; explain purpose, inputs, outputs, side effects.
+   Leave out a part the change does not need. Each part gets a short title
+   that names its idea, not its file; it shows on screen as the part begins.
 
-6. **Camera.** `overview` first, `closing` last. `show` on first visit to a
-   file; `zoom` for the 3–5 most important regions; `scroll` for sequential
-   movement within a file; `highlight` for quick callbacks. Focus span ≤ 60
-   lines — split if larger, and ≤ 20 lines for a `zoom`: a taller focus cannot
-   fill the frame, so the shot reads as a `show`. Keep any single chapter's
-   narration ≤ ~25 s — at 2.3 words/second that is ≤ 57 words, counted; split
-   longer explanations into a zoom + scroll sequence rather than one static shot.
+5. **Budget.** Estimate ~2.3 narrated words per second (435 ms per word, the
+   measured voice). The budget is a ceiling against padding, not a target:
+   a walkthrough well under it is fine. Summarize a repeated pattern once and
+   name it. When over budget, cut whole ideas, merge parts, or summarize
+   tests; orientation sentences and reasons are never the cuts.
 
-7. **Voice.** Third person ("the change adds…", "this function…"). Declarative.
-   No hedging words (probably, seems, might, appears). No filler. Never mention
-   the narrator, the tool, or the agent. 1–5 sentences per chapter, within the
-   ≤ 57-word chapter ceiling from step 6.
+6. **Steps and the camera.** A step is one shot with one new idea. Its focus
+   is the lines its narration talks about, usually 3–15.
+   - `show` when first arriving in a file.
+   - `zoom` for the lines that matter most; a zoom spans at most 15 lines.
+   - `scroll` to move further through the same file.
+   - `highlight` to point at lines already in frame, with no camera travel.
+     Use `highlight` only for lines already in frame; `scroll` otherwise.
+
+   Any focus spans at most 30 lines; split a larger region into steps. A part
+   usually has 2–6 steps. Each step's narration stays at or under 45 words,
+   counted (about 20 s); split a longer explanation into two steps rather
+   than one long shot. The player pauses after every camera move so the
+   viewer can read; do not fill that pause with narration about nothing.
+
+7. **Voice.** The audience is a developer fluent in the language, new to
+   this codebase and to this change.
+   - Open each part with its hook: the question or problem the part answers.
+   - The first sentence after a camera move says what is on screen, in plain
+     words ("This comment, at the top of the new captions module, …").
+   - Every move gives its reason, either at the end of the step before it or
+     at the start of the step itself ("So captions come from the one thing
+     every clip does have: its text. That starts here…").
+   - State the idea before its name. Name an identifier only when the viewer
+     needs it to find something on screen, and say it as words ("build
+     cues"). Never read paths, punctuation or types aloud.
+   - One new idea per step.
+   - Link back to an earlier part when it explains this one.
+   - Explain a hard line by what it does for the program, in everyday terms,
+     then give the detail.
+   - "We", "you", "here" and "notice" are allowed. Never mention the
+     narrator, the tool or the agent. Every claim must be supported by the
+     code shown or the change's history. No hype, no hedging, no filler. A
+     rhetorical question is allowed only as a part's hook.
+
+   `## Sample narration` at the end of this file shows these rules applied
+   to one part. Match its voice, not its content.
 
 8. **Write `.walkthrough/walkthrough.json`** conforming to the schema.
    - `meta.repo` is the repository directory name. `meta.base` is the `--base`
@@ -84,7 +121,7 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    - `meta.summary` is 2–3 sentences (≤ 230 characters, ~three lines on that
      slide) in the step 7 voice: what the change does, plus the one design
      decision worth knowing. It sits under the title while the overview
-     chapter's narration plays, so the two are read together — do not say the
+     step's narration plays, so the two are read together — do not say the
      same thing twice.
    - `meta.stats` describes only what survived step 3: `files` is the length of
      `files[]`, and `added`/`removed` are that subset's totals from
@@ -98,7 +135,12 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
      copy it from the file with the Read tool, do not retype it. Leading and
      trailing whitespace is ignored on both sides, so indentation need not be
      reproduced; everything between must match exactly.
-   - Do NOT include `files[].before/after` or `chapters[].audio`; the CLI fills those.
+   - `parts[]` holds the parts in story order, with ids `p01`, `p02`, …, each
+     with its `title` and its `steps[]`. Step ids are unique across the whole
+     file. The first part holds exactly one `overview` step and the last
+     part exactly one `closing` step; no other step uses either action.
+   - Do NOT include `files[].before/after` or `parts[].steps[].audio`; the CLI
+     fills those.
    - `files[].old_path` is required when `status` is `renamed`.
 
 9. **Validate and fix.** Run `WT validate`, adding `--budget SECONDS` when the
@@ -125,27 +167,34 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    that repeats nearby. Author anchors for distinctiveness, not for
    line-number precision.
 
-   `validate` also rejects a `zoom` whose focus spans more than 20 lines, and
-   any focus over 60; each message names the chapter and the fix. Its other
-   warnings exit 0 but are not optional, and step 10 resolves every one: a
-   chapter over the 25 s ceiling, narration over the total budget, and a file
-   that no chapter shows.
+   `validate` also rejects a `zoom` whose focus spans more than 15 lines, and
+   any focus over 30 lines; each message names the step, as
+   `parts[i].steps[j] (id)`, and the fix. Its other warnings exit 0 but are
+   not optional, and step 10 resolves every one: a step over 45 words (the
+   20 s ceiling), narration over the total budget, and a file that no step
+   shows.
 
 10. **Coverage self-review.** Check the plan yourself against this list, fix
     the JSON inline, then rerun `WT validate` until it exits 0, with
     the same cap of 3 attempts and the same gate as step 9:
-    1. Every step-9 warning is resolved. Cut a chapter over the 25 s ceiling,
-       or split it into a zoom + scroll pair. Merge or cut chapters until the
-       total fits the budget. For a file that no chapter shows, either show
-       it, move it to `meta.skipped`, or name it in the incidental chapter's
-       narration. The last option leaves that warning standing, so list the
-       file under "Calls I made" at hand-off.
-    2. Every significant hunk in the diff maps to a chapter, the incidental
-       chapter, or `meta.skipped`.
-    3. Every chapter says why the code is shaped this way, not only what it
+    1. Every step-9 warning is resolved. Cut a step over 45 words, or split
+       it into two steps. Merge or cut steps and parts until the total fits
+       the budget. For a file that no step shows, either show it, move it to
+       `meta.skipped`, or name it in the incidental part's narration. The
+       last option leaves that warning standing, so list the file under
+       "Calls I made" at hand-off.
+    2. Every significant hunk in the diff maps to a step, the incidental
+       part, or `meta.skipped`.
+    3. Every part says why the code is shaped this way, not only what it
        does.
-    4. No chapter relies on a term, type, or function that only a later
-       chapter introduces.
+    4. No step relies on a term, type, or function that only a later step
+       introduces.
+    5. Every part's first sentence is its hook.
+    6. The first sentence after every camera move says what is on screen.
+       Only the part's hook or the move's reason may come before it, as in
+       `## Sample narration`.
+    7. Every move gives its reason.
+    8. The closing returns to the overview's problem.
 
     Do not re-review after fixing; the listener pass is the next check.
 
@@ -174,20 +223,23 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
 
 12. **Triage and fix.** Read `references/triage.md` now, immediately before
     triaging. Then:
-    1. Append a `## Triage` table to `findings.md` with one row per finding,
+    1. Check the listener's `## Retell` against what you know the change
+       does and why. Add a `RETELL` row (severity `blocks`) to the Findings
+       table for each missing or wrong piece, as that file describes.
+    2. Append a `## Triage` table to `findings.md` with one row per finding,
        marked `FIX`, `RULING`, or `N/A` as that file defines them. A `blocks`
        finding is `FIX` unless a `RULING` names a concrete reason.
-    2. Apply every `FIX` in one edit pass over `.walkthrough/walkthrough.json`.
+    3. Apply every `FIX` in one edit pass over `.walkthrough/walkthrough.json`.
        Answer `WHY` findings from what you know from building this change,
        then from commit messages and the PR body. Never ask the user.
-    3. Rerun `WT validate` (cap 3 attempts, as in step 9). Once it
+    4. Rerun `WT validate` (cap 3 attempts, as in step 9). Once it
        exits 0, run `WT markdown`.
 
     This is a single wave. Do not dispatch the listener again. If `validate`
     still exits 2 after the cap, the step-9 gate applies: stop without
     narrating and hand off the remaining errors, the markdown path from step
-    11 (it shows the plan before this wave), and `findings.md`. Do not loop. If the findings table is empty
-    (`nothing important`), there is nothing to triage.
+    11 (it shows the plan before this wave), and `findings.md`. Do not loop. If the findings table is still
+    empty (`nothing important`) after checking the retell, there is nothing to triage.
 
 13. **Hand off.** Run `narrate` and `view` only if the last `validate` exited
     0. Otherwise the step-9 gate has already stopped you; hand off what it
@@ -210,12 +262,12 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
       `narrate`, plus `view` if it exited, or the `curl` failure;
     - the player URL, only if the `view` process is still running and `curl`
       succeeded;
-    - the markdown path and the chapter list;
+    - the markdown path and the part list;
     - `.walkthrough/review/findings.md`, only if the listener pass ran, so
       the user can audit the triage;
     - **Calls I made:**
       - every path in `meta.skipped`;
-      - every chapter that merges several hunks, and the pattern it names;
+      - every step that merges several hunks, and the pattern it names;
       - every file left unshown on purpose;
       - every `RULING` row, with its cost if wrong;
       - every `unanswered:` row;
@@ -238,3 +290,37 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
       `walkthrough view`; otherwise they rerun the `walkthrough-setup` skill.
       Report the markdown path and omit the player URL, even if `curl` reached
       whatever already holds the port.
+
+## Sample narration
+
+One part of a walkthrough of an accessible video player, on the module that
+builds its captions. Each step is one shot; the line after the number gives
+the camera action and the lines in focus.
+
+**Part 4: Captions with no word timings**
+
+- **4.1** · zoom 1–7: Captions raise a timing question: which sentence
+  belongs on screen, and when? The voice service could answer that exactly,
+  because it reports when each word is spoken. This comment, at the top of
+  the new captions module, explains why the player can't use that answer.
+- **4.2** · highlight 3–5: Clips are cached, so a rerun never pays for the
+  same clip twice. But the cache keeps only the sound and its length. A
+  cached clip has lost its word timings, so captions built on them would
+  change depending on the cache.
+- **4.3** · zoom 38–45: So captions come from the one thing every clip does
+  have: its text. That starts here, in split narration. It cuts the text
+  into sentences, and hands any sentence too long for the caption bar to the
+  wrap helper just above.
+- **4.4** · zoom 57–64: Each sentence then needs time on screen. Further
+  down, build cues takes one section at a time and first works out how much
+  time it can share out: the length of the speech, so captions are gone
+  before the short silence that ends each section.
+- **4.5** · scroll 65–75: Everything after that relies on the guess the
+  comment at the top named: a longer sentence takes longer to say. Each
+  sentence gets time in proportion to its length, and the last one takes
+  whatever is left, so captions never leave a gap or overlap.
+
+What each step does: 4.1 hooks with a question, then says what is on
+screen. 4.2 gives the reason by pointing at three lines without moving the
+camera. 4.3 opens with the reason for the move. 4.4 names the next need
+before the code that meets it. 4.5 links back to the comment from 4.1.
