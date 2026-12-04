@@ -106,26 +106,26 @@ Exit codes: 0 ok, 2 validation failure, 3 provider error, 4 environment
 problem (tooling missing, or another render already holds the output path).
 
 `validate` checks the plan against the schema and the recorded SHAs, corrects
-small anchor drift, and rejects a `zoom` taller than 20 lines (any focus over
-60). It warns, still exiting 0, when a chapter's narration runs past 25 s,
-when the whole narration runs past the budget (`--budget`, default
-`clamp((added + removed) × 0.45, 60, 600)` seconds from `meta.stats`), and when
-a file in `files[]` is shown by no chapter.
+small anchor drift, and rejects a `zoom` over 15 lines and any focus over 30
+lines. It warns, still exiting 0, when a step's narration runs past 20 s (45
+words), when the whole narration runs past the budget (`--budget`, default
+`clamp((added + removed) × 0.9, 90, 900)` seconds from `meta.stats`), and when
+a file in `files[]` is shown by no step.
 
-The zoom limit is new: an existing plan with a `zoom` focus of 21–60 lines now
-fails `validate` with exit 2. Narrow that focus to the lines that matter, or
-change the chapter's action to `show`.
+0.2.0 uses schema v2: a walkthrough is a story of parts, each made of camera
+steps. `validate` rejects a v1 `walkthrough.json` with "walkthrough.json is
+schema version 1; regenerate it with /walkthrough:walkthrough".
 
-`narrate --dry-run` prints the provider, model, voice, chapter and character
+`narrate --dry-run` prints the provider, model, voice, step and character
 counts, cache hits and estimated narration length without calling the API;
 `narrate --check` synthesizes one short sample to prove the key, model and voice
-work. A run then reports one line per chapter and a summary splitting cached,
+work. A run then reports one line per step and a summary splitting cached,
 synthesized, retried and failed clips.
 
-`narrate` synthesizes 2 chapters at a time; a 429 from the provider drops the
-run to one at a time and honors `Retry-After` rather than failing the chapter.
-Kokoro synthesizes one chapter at a time whatever `-j` says.
-Each finished chapter is checkpointed into `walkthrough.json`, so an interrupted
+`narrate` synthesizes 2 steps at a time; a 429 from the provider drops the
+run to one at a time and honors `Retry-After` rather than failing the step.
+Kokoro synthesizes one step at a time whatever `-j` says.
+Each finished step is checkpointed into `walkthrough.json`, so an interrupted
 or partly failed run keeps what landed and the rerun pays only for the rest.
 `render` writes to a temp file and moves it into place only on success, so a
 failed or interrupted render leaves the previous MP4 intact.
@@ -137,5 +137,5 @@ The player page is keyboard-operable and captioned, and respects
 Artifacts land in `./.walkthrough/` (add it to your repo's ignores).
 Audio is cached at `~/.cache/walkthrough/audio/` keyed by provider, model,
 voice, and the narration text with its stitch context — reruns pay only for
-changed narration (a chapter also re-synthesizes when a neighbor's text
+changed narration (a step also re-synthesizes when a neighbor's text
 changes, since request stitching makes its audio depend on them).

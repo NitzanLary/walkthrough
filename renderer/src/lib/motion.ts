@@ -26,7 +26,7 @@ export function useReducedMotion(): boolean {
 /**
  * Where the camera sits at spring progress `p`.
  *
- * Under reduced motion the pan/zoom becomes a cut: the chapter opens already
+ * Under reduced motion the pan/zoom becomes a cut: the step opens already
  * framed on its focus, so the code never travels across the screen. Framing is
  * unchanged — only the trip between two framings is dropped.
  */

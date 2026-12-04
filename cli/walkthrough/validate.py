@@ -102,12 +102,15 @@ def check_uncovered_files(wt: Walkthrough) -> list[str]:
     shown = {st.file for st in wt.steps() if st.file is not None}
     return [
         f"files[{j}] '{f.path}' is shown by no step. Show it, name it in the "
-        f"incidental step's narration, or move it to meta.skipped."
+        f"incidental part's narration, or move it to meta.skipped."
         for j, f in enumerate(wt.files) if f.path not in shown
     ]
 
 
 def check_bookends(wt: Walkthrough) -> list[str]:
+    if not wt.parts:
+        return ["parts[] is empty: the first part holds one 'overview' step "
+                "and the last part one 'closing' step"]
     errors = []
     last = len(wt.parts) - 1
     for i, part in enumerate(wt.parts):
@@ -121,8 +124,6 @@ def check_bookends(wt: Walkthrough) -> list[str]:
                     f"parts[{i}].steps[{j}] ({st.id}): action 'closing' is only "
                     f"allowed as the single step of the last part")
     for i, action in ((0, "overview"), (last, "closing")):
-        if i < 0:
-            continue
         steps = wt.parts[i].steps
         if len(steps) != 1 or steps[0].action != action:
             errors.append(

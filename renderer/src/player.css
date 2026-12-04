@@ -57,7 +57,7 @@
 }
 .wt-title { font-size: 18px; font-weight: 700; margin: 0 0 16px; }
 .wt-nav ol { list-style: none; margin: 0; padding: 0; }
-.wt-chapter {
+.wt-part {
   display: block;
   width: 100%;
   text-align: left;
@@ -70,9 +70,9 @@
   font-size: 14px;
   cursor: pointer;
 }
-.wt-chapter:hover { background: #252525; }
-/* Not colour alone: the current chapter is also bold and outlined. */
-.wt-chapter[aria-current="true"] {
+.wt-part:hover { background: #252525; }
+/* Not colour alone: the current part is also bold and outlined. */
+.wt-part[aria-current="true"] {
   background: #252525;
   border-color: var(--accent);
   font-weight: 700;
@@ -166,7 +166,7 @@
 .wt-status { font-size: 14px; color: var(--muted); }
 .wt-error { padding: 40px; color: var(--danger); }
 
-/* Narrow viewports stack the chapter list above the player. Nothing is hidden:
+/* Narrow viewports stack the part list above the player. Nothing is hidden:
    the list scrolls in place and the transcript stays in the flow. */
 @media (max-width: 800px) {
   .wt { display: block; }

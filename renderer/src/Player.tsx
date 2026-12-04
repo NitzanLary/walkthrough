@@ -263,7 +263,7 @@ export const PlayerPage: React.FC = () => {
             <li key={part.id}>
               <button
                 type="button"
-                className="wt-chapter"
+                className="wt-part"
                 aria-current={i === active ? "true" : undefined}
                 onClick={() => goToPart(i)}
               >

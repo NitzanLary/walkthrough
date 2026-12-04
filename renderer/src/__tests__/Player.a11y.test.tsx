@@ -174,10 +174,17 @@ describe("keyboard shortcuts", () => {
 });
 
 describe("captions and transcript", () => {
-  it("shows the first cue of the current part by default", async () => {
+  it("shows no caption during the first step's lead, then its first sentence", async () => {
     await renderPlayer();
     const captions = screen.getByRole("region", { name: "Captions" });
-    expect(fixture.parts[0].steps[0].narration).toContain(captions.textContent!.trim());
+    expect(captions.textContent).toBe("");
+
+    const onFrame = player.addEventListener.mock.calls.find(
+      ([event]) => event === "frameupdate",
+    )![1] as (e: { detail: { frame: number } }) => void;
+    await act(async () => onFrame({ detail: { frame: timeline[0].from + timeline[0].lead } }));
+    const first = fixture.parts[0].steps[0].narration.match(/[^.!?]+[.!?]*/)![0].trim();
+    expect(captions.textContent).toContain(first);
   });
 
   it("carries the narration of every step in the transcript", async () => {
@@ -192,7 +199,7 @@ describe("captions and transcript", () => {
 
 describe("props handed to the player", () => {
   // The shell re-renders on every frame to move the caption and the current
-  // chapter. A fresh object identity on either of these props tears down the
+  // part. A fresh object identity on either of these props tears down the
   // player's media pipeline and starts a new one while the old one is still
   // playing, so the narration stacks up a few milliseconds behind itself.
   it("keeps inputProps and style identical when the frame advances", async () => {

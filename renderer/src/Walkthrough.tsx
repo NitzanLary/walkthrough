@@ -16,10 +16,11 @@ import { dimFor, type CameraTarget } from "./lib/timeline";
 // catch up: the step opens partway into its first sentence. Three things
 // keep the clip from falling that far behind.
 //
-// - The step is mounted this long before its first frame, invisibly. A clip
-//   is only requested once its step is mounted, and takes about a second to
-//   arrive over a network. The same lead keeps the cost of building the
-//   step's code pane off the cut.
+// - The step is mounted PREMOUNT_S before its first frame, invisibly. A clip
+//   is only requested once its step is mounted, so it is requested PREMOUNT_S
+//   before its narration starts (after the step's lead), and takes about a
+//   second to arrive over a network. The same margin keeps the cost of
+//   building the step's code pane off the cut.
 // - preload="auto". The player's audio elements default to "metadata", and
 //   Chromium parks such an element once it has loaded; play() then takes about
 //   half a second to produce sound.

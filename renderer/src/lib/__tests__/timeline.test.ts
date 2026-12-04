@@ -64,6 +64,34 @@ describe("buildTimeline", () => {
     expect(targets[1]).toEqual(cameraTarget(lines120, focus, "show", "new"));
     expect(buildTimeline(steps, targets, 30)[1].lead).toBe(LEAD_MOVE);
   });
+
+  it("a highlight that fits a show frame but not the previous zoom frame reframes as a show", () => {
+    const data = {
+      files: [{ path: "A", before: "", after: lines120.map((l) => l.text).join("\n") + "\n", status: "added" }],
+      parts: [{
+        id: "p1", title: "One",
+        steps: [
+          { id: "z", action: "zoom", file: "A", focus: { start: 10, end: 14, anchor: "l9" }, audio: { duration_ms: 1000 } },
+          { id: "h", action: "highlight", file: "A", focus: { start: 13, end: 20, anchor: "l12" }, audio: { duration_ms: 1000 } },
+        ],
+      }],
+    } as never;
+    const steps = flattenSteps(data);
+    const targets = stepTargets(data, steps);
+    const focus = { start: 13, end: 20, anchor: "l12" };
+    expect(rowsInFrame(targets[0]!, ...focusRows(lines120, focus, "new"))).toBe(false);
+    expect(targets[1]).toEqual(cameraTarget(lines120, focus, "show", "new"));
+    expect(buildTimeline(steps, targets, 30)[1].lead).toBe(LEAD_MOVE);
+  });
+
+  it("identical targets on different files still lead by LEAD_MOVE", () => {
+    const steps = [
+      { id: "s1", action: "show", file: "A", lastInPart: false, audio: { duration_ms: 1000 } },
+      { id: "s2", action: "show", file: "B", lastInPart: true, audio: { duration_ms: 1000 } },
+    ] as never[];
+    const same = { y: 0, scale: 1 };
+    expect(buildTimeline(steps, [same, { ...same }], 30)[1].lead).toBe(LEAD_MOVE);
+  });
 });
 
 describe("rowsInFrame", () => {
@@ -133,7 +161,7 @@ describe("cameraTarget", () => {
 
   it("a focus taller than the frame opens at its own start, not its middle", () => {
     // 40 after-lines is inside the 60-line authoring cap, but 40 rows is 1120px
-    // against an 868px viewport: centring would open the chapter 4 rows below
+    // against an 868px viewport: centring would open the step 4 rows below
     // focus.start and leave the anchor off-screen.
     const { y, scale } = cameraTarget(lines, { start: 50, end: 89, anchor: "l49" }, "show", "new");
     const [a] = focusIndexRange(lines, { start: 50, end: 89, anchor: "l49" }, "new");

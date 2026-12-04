@@ -169,7 +169,7 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
 
    `validate` also rejects a `zoom` whose focus spans more than 15 lines, and
    any focus over 30 lines; each message names the step, as
-   `parts[i].steps[j] (id)`, and the fix. Its other warnings exit 0 but are
+   `parts[i].steps[j] (id)` or `parts.i.steps.j`, and the fix. Its other warnings exit 0 but are
    not optional, and step 10 resolves every one: a step over 45 words (the
    20 s ceiling), narration over the total budget, and a file that no step
    shows.

@@ -79,7 +79,7 @@ export const CONTEXT_LINES = 8;
 // near the top edge rather than flush against it.
 export const LEAD_LINES = 2;
 // Non-zoom actions frame the focus but stay well short of the zoom cap, so a
-// `zoom` chapter still reads as a distinct move.
+// `zoom` step still reads as a distinct move.
 export const SHOW_MAX_SCALE = 1.6;
 export const ZOOM_MAX_SCALE = 2.2;
 // A focus tall enough to drive the height fit below 1 would leave `zoom` at scale
@@ -176,7 +176,7 @@ export function cameraTarget(
   const focusH = focusLines * LINE_H;
   // Deletions occupy rows that an after-file range does not count, so a focus can
   // be taller than the frame well inside the 60-line authoring cap. Centring one
-  // opens the chapter below its own start line with the anchor off-screen, so pin
+  // opens the step below its own start line with the anchor off-screen, so pin
   // the first focused row near the top instead and let the rest run past the
   // bottom edge.
   let y = focusH * scale > CODE_VIEW_H

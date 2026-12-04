@@ -43,7 +43,7 @@ class KokoroNarrator:
                 f"`setup.sh --kokoro` for a plugin install") from e
         self._soundfile = soundfile
         # Loaded here, not on first use: a bad file or voice then fails once,
-        # before narrate's retry loop can repeat it for every chapter.
+        # before narrate's retry loop can repeat it for every part.
         try:
             self._kokoro = Kokoro(str(model_path), str(voices_path))
             voices = self._kokoro.get_voices()

@@ -179,6 +179,21 @@ def test_bookend_checks():
                "as the single step of the first part" in e for e in errors)
 
 
+def test_bookend_checks_empty_parts():
+    p = make_plan()
+    p["parts"] = []
+    errors = check_bookends(Walkthrough.model_validate(p))
+    assert len(errors) == 1 and "parts[] is empty" in errors[0]
+
+
+def test_cli_validate_empty_parts_exits_2(repo):
+    p = cli_plan(repo)
+    p["parts"] = []
+    res = run_validate(repo, p)
+    assert res.returncode == 2, res.stderr
+    assert "parts[] is empty" in res.stderr + res.stdout
+
+
 def test_cli_validate_rejects_v1_with_regenerate_message(repo):
     res = run_validate(repo, {"version": 1, "chapters": []})
     assert res.returncode == 2
@@ -289,7 +304,7 @@ def test_uncovered_file_warns_with_path_and_fixes():
     warnings = check_uncovered_files(wt)
     assert len(warnings) == 1
     assert "files[1] 'util.py' is shown by no step" in warnings[0]
-    assert "incidental step" in warnings[0]
+    assert "incidental part" in warnings[0]
     assert "meta.skipped" in warnings[0]
 
 
