@@ -372,6 +372,7 @@ def test_version_1_rejected():
   - New `test_small_example_obeys_step_caps`: `check_zoom_span` returns no errors, and every step is ≤ 45 words.
   - New `test_small_example_has_a_multi_step_part`: at least one part has ≥ 2 steps, and at least one step is a `highlight`.
   - New `test_skill_md_states_the_enforced_numbers`: `SKILL.md` contains `"0.9"`, `"90, 900"`, `"45 words"`, `"15 lines"` and `"30 lines"`. This keeps the prose in step with `validate.py`.
+  - New `test_skill_md_states_the_story_rules`: `SKILL.md` contains each of these phrases verbatim: `"Open each part with its hook"`, `"says what is on screen"`, `"Every move gives its reason"`, `"Link back to an earlier part"`, `"Explain a hard line by what it does for the program"`, `"State the idea before its name"`, `"## Sample narration"`. This keeps the voice rules from being paraphrased away.
 - [ ] **Step 2: Run `python -m pytest cli/tests/test_schema.py cli/tests/test_validate.py -q`.** Expected: the new tests fail.
 - [ ] **Step 3: Rewrite `examples/small.json` as v2, in the new voice.**
   - It is the same rate-limit change (`api/rate_limit.py`, `api/app.py`, `tests/test_rate_limit.py`, same `meta`).
@@ -385,12 +386,125 @@ def test_version_1_rejected():
   - Every code step opens by saying what's on screen, and every move gives its reason.
 - [ ] **Step 4: Rewrite `SKILL.md`.**
   - Keep steps 0–3, the metadata rules in step 8, and the gate wording in steps 9 and 12 as they are.
-  - Rewrite steps 4–7 from the spec's "Planning skill" section: story order, the budget as a ceiling, step and camera rules (including "use `highlight` only for lines already in frame; `scroll` otherwise"), and every voice rule.
-  - Step 8 describes `parts[].steps[]`. Step 9's numbers become a zoom over 15 lines and any focus over 30 lines.
-  - Step 10 adds the four story checks.
+  - Replace the opening paragraph (lines 8–10) and steps 4–7 with the exact text below. It is the copy the spec's "Planning skill" section fixes; do not paraphrase it.
+  - Step 8 describes `parts[].steps[]`: part ids `p01`, `p02`, …; step ids unique across the whole file; the first part holds exactly one `overview` step and the last exactly one `closing` step; no `audio`. Step 9's numbers become a zoom over 15 lines and any focus over 30 lines, and its warnings name a step over 45 words.
+  - Step 10 keeps its four checks (with "part"/"step" for "chapter") and adds these four: every part's first sentence is its hook; the first sentence after every camera move says what is on screen; every move gives its reason; the closing returns to the overview's problem.
   - Steps 11–13 say "part" and "step" wherever they said "chapter". The hand-off reports the part list.
-  - The invocation line states the budget formula `clamp(changed_lines * 0.9, 90, 900)`.
-  - Keep the existing style of short imperative steps.
+  - The invocation line states the budget formula `clamp(changed_lines * 0.9, 90, 900)` seconds.
+  - Append the `## Sample narration` section below at the end of the file.
+
+  Opening paragraph:
+
+  ```markdown
+  You are a senior engineer telling a teammate the story of this branch: what
+  was wrong or missing, the idea that fixes it, and how the code carries that
+  idea out. The teammate is fluent in the language but new to this codebase
+  and to this change, and watches once without pausing. Do not evaluate
+  correctness, do not hunt bugs, do not reassure.
+  ```
+
+  Steps 4–7:
+
+  ```markdown
+  4. **Tell it as a story.** Group steps into parts, and order the parts the
+     way a newcomer comes to understand the idea, not by kind of code:
+     1. *Overview* (one `overview` step): the problem from the viewer's side.
+        What was missing or wrong before, why it matters, and the shape of the
+        answer in one sentence. No list of files.
+     2. The problem made concrete, in the code or behavior where it shows.
+     3. The central idea of the answer.
+     4. The path through the code: follow one concrete example, such as one
+        request or one key press, in call order.
+     5. Edge cases.
+     6. How the tests show it works: what they assert, not line by line.
+     7. Incidental changes (renames, cleanup) as one brief part.
+     8. *Closing* (one `closing` step): return to the opening problem and say
+        how the pieces fit together.
+
+     Leave out a part the change does not need. Each part gets a short title
+     that names its idea, not its file; it shows on screen as the part begins.
+
+  5. **Budget.** Estimate ~2.3 narrated words per second (435 ms per word, the
+     measured voice). The budget is a ceiling against padding, not a target:
+     a walkthrough well under it is fine. Summarize a repeated pattern once and
+     name it. When over budget, cut whole ideas, merge parts, or summarize
+     tests; orientation sentences and reasons are never the cuts.
+
+  6. **Steps and the camera.** A step is one shot with one new idea. Its focus
+     is the lines its narration talks about, usually 3–15.
+     - `show` when first arriving in a file.
+     - `zoom` for the lines that matter most; a zoom spans at most 15 lines.
+     - `scroll` to move further through the same file.
+     - `highlight` to point at lines already in frame, with no camera travel.
+       Use `highlight` only for lines already in frame; `scroll` otherwise.
+
+     Any focus spans at most 30 lines; split a larger region into steps. A part
+     usually has 2–6 steps. Each step's narration stays at or under 45 words,
+     counted (about 20 s); split a longer explanation into two steps rather
+     than one long shot. The player pauses after every camera move so the
+     viewer can read; do not fill that pause with narration about nothing.
+
+  7. **Voice.** The audience is a developer fluent in the language, new to
+     this codebase and to this change.
+     - Open each part with its hook: the question or problem the part answers.
+     - The first sentence after a camera move says what is on screen, in plain
+       words ("This comment, at the top of the new captions module, …").
+     - Every move gives its reason, either at the end of the step before it or
+       at the start of the step itself ("So captions come from the one thing
+       every clip does have: its text. That starts here…").
+     - State the idea before its name. Name an identifier only when the viewer
+       needs it to find something on screen, and say it as words ("build
+       cues"). Never read paths, punctuation or types aloud.
+     - One new idea per step.
+     - Link back to an earlier part when it explains this one.
+     - Explain a hard line by what it does for the program, in everyday terms,
+       then give the detail.
+     - "We", "you", "here" and "notice" are allowed. Never mention the
+       narrator, the tool or the agent. Every claim must be supported by the
+       code shown or the change's history. No hype, no hedging, no filler. A
+       rhetorical question is allowed only as a part's hook.
+
+     `## Sample narration` at the end of this file shows these rules applied
+     to one part. Match its voice, not its content.
+  ```
+
+  Sample section (from the spec's before/after; "chapter" in step 4.4 becomes "section" so the file stays free of the old word):
+
+  ```markdown
+  ## Sample narration
+
+  One part of a walkthrough of an accessible video player, on the module that
+  builds its captions. Each step is one shot; the line after the number gives
+  the camera action and the lines in focus.
+
+  **Part 4: Captions with no word timings**
+
+  - **4.1** · zoom 1–7: Captions raise a timing question: which sentence
+    belongs on screen, and when? The voice service could answer that exactly,
+    because it reports when each word is spoken. This comment, at the top of
+    the new captions module, explains why the player can't use that answer.
+  - **4.2** · highlight 3–5: Clips are cached, so a rerun never pays for the
+    same clip twice. But the cache keeps only the sound and its length. A
+    cached clip has lost its word timings, so captions built on them would
+    change depending on the cache.
+  - **4.3** · zoom 38–45: So captions come from the one thing every clip does
+    have: its text. That starts here, in split narration. It cuts the text
+    into sentences, and hands any sentence too long for the caption bar to the
+    wrap helper just above.
+  - **4.4** · zoom 57–64: Each sentence then needs time on screen. Further
+    down, build cues takes one section at a time and first works out how much
+    time it can share out: the length of the speech, so captions are gone
+    before the short silence that ends each section.
+  - **4.5** · scroll 65–75: Everything after that relies on the guess the
+    comment at the top named: a longer sentence takes longer to say. Each
+    sentence gets time in proportion to its length, and the last one takes
+    whatever is left, so captions never leave a gap or overlap.
+
+  What each step does: 4.1 hooks with a question, then says what is on
+  screen. 4.2 gives the reason by pointing at three lines without moving the
+  camera. 4.3 opens with the reason for the move. 4.4 names the next need
+  before the code that meets it. 4.5 links back to the comment from 4.1.
+  ```
 - [ ] **Step 5: Run `python -m pytest cli -q`.** Expected: all pass (the live test skips).
 - [ ] **Step 6: Proofread, then commit.** Read `SKILL.md` top to bottom for any remaining "chapter" (`grep -n -i chapter skills/walkthrough`); none may remain except the change log, if there is one. Commit message: `feat(skill): plan walkthroughs as stories of parts and steps`.
 
