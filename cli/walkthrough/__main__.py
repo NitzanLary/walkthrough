@@ -20,7 +20,7 @@ from .narrator import cache as audio_cache
 from .narrator.base import MissingKeyError, RateLimited, get_narrator
 from .schema import AudioRef, Walkthrough
 from .stage import ToolingMissing, require_node, stage_assets
-from .validate import (check_anchors, check_chapter_order, check_file_refs,
+from .validate import (check_anchors, check_bookends, check_file_refs,
                        check_focus_ranges, check_narration_budget,
                        check_total_budget, check_uncovered_files,
                        check_zoom_span, default_budget_s)
@@ -82,6 +82,9 @@ def _load_plan() -> Walkthrough:
         data = json.loads(WT_JSON.read_text())
     except json.JSONDecodeError as e:
         _fail([f"{WT_JSON} is not valid JSON: {e}"])
+    if isinstance(data, dict) and data.get("version") == 1:
+        _fail(["walkthrough.json is schema version 1; "
+               "regenerate it with /walkthrough:walkthrough"])
     try:
         return Walkthrough.model_validate(data)
     except ValidationError as e:
@@ -94,7 +97,7 @@ def validate(
     budget: int | None = typer.Option(
         None, "--budget", min=1,
         help="Total narration budget in seconds "
-             "(default: clamp((added + removed) × 0.45, 60, 600))"),
+             "(default: clamp((added + removed) × 0.9, 90, 900))"),
 ) -> None:
     """Schema + cross-checks + anchor drift; fills files[].before/after."""
     wt = _load_plan()
@@ -106,7 +109,7 @@ def validate(
         errors += anchor_errors
         errors += check_focus_ranges(wt)
         errors += check_zoom_span(wt)
-        errors += check_chapter_order(wt)
+        errors += check_bookends(wt)
         warnings += check_narration_budget(wt)
         warnings += check_total_budget(
             wt, budget if budget is not None else default_budget_s(wt))
@@ -116,7 +119,8 @@ def validate(
     if errors:
         _fail(errors)
     WT_JSON.write_text(wt.model_dump_json(indent=2))
-    typer.echo(f"ok — {len(wt.chapters)} chapters, {len(wt.files)} files")
+    typer.echo(f"ok — {len(wt.parts)} parts, {len(wt.steps())} steps, "
+               f"{len(wt.files)} files")
 
 
 def _load_validated() -> Walkthrough:
