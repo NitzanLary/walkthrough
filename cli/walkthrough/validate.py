@@ -26,16 +26,6 @@ def _file_by_path(wt: Walkthrough, path: str) -> FileEntry | None:
     return next((f for f in wt.files if f.path == path), None)
 
 
-def content_side(f: FileEntry) -> str:
-    """Focus coordinates live in `before` for deleted files, `after` otherwise."""
-    text = f.before if f.status == "deleted" else f.after
-    return text or ""
-
-
-def _file_by_path(wt: Walkthrough, path: str) -> FileEntry | None:
-    return next((f for f in wt.files if f.path == path), None)
-
-
 def check_file_refs(wt: Walkthrough) -> list[str]:
     errors = []
     for label, st in wt.located_steps():
