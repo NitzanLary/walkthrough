@@ -6,13 +6,15 @@ Adds a greeting helper.
 
 ## 1. Overview
 
+### 1.1
+
 Adds a greeting helper.
 
 ## 2. greet
 
-The greet function formats a salutation.
+### 2.1 · zoom · greet.py:4-5
 
-`greet.py:4-5`
+The greet function formats a salutation.
 
 ```python
 def greet(name):
@@ -20,5 +22,7 @@ def greet(name):
 ```
 
 ## 3. Wrap-up
+
+### 3.1
 
 Done.

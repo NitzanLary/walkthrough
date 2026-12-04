@@ -69,11 +69,11 @@ def test_skill_produces_valid_plan_within_budget():
     assert res.returncode == 0, res.stderr
 
     plan = json.loads(plan_path.read_text())
-    assert plan["chapters"][0]["action"] == "overview"
-    assert plan["chapters"][-1]["action"] == "closing"
+    assert plan["parts"][0]["steps"][0]["action"] == "overview"
+    assert plan["parts"][-1]["steps"][-1]["action"] == "closing"
 
     budget_s = default_budget_s(Walkthrough.model_validate(plan))
-    words = sum(len(c["narration"].split()) for c in plan["chapters"])
+    words = sum(len(c["narration"].split()) for p in plan["parts"] for c in p["steps"])
     est_s = words * MS_PER_WORD / 1000  # the measured speaking rate
     assert est_s <= budget_s * 1.25, f"estimated {est_s:.0f}s vs budget {budget_s:.0f}s"
 

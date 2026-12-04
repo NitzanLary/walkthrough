@@ -12,8 +12,8 @@ def _plan_for(repo, base_sha, head_sha, files):
     p["meta"]["base_sha"] = base_sha
     p["meta"]["head_sha"] = head_sha
     p["files"] = files
-    # keep chapters consistent with the first file
-    p["chapters"][1]["file"] = files[0]["path"]
+    # keep steps consistent with the first file
+    p["parts"][1]["steps"][0]["file"] = files[0]["path"]
     return Walkthrough.model_validate(p)
 
 

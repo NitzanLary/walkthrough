@@ -138,7 +138,7 @@ def test_a_429_makes_the_run_go_serial_and_still_finish(repo, monkeypatch, tmp_p
     assert result.exit_code == 0, result.output
     assert "rate limited" in result.output
     saved = json.loads((wtdir / "walkthrough.json").read_text())
-    assert all(ch["audio"]["duration_ms"] > 0 for ch in saved["chapters"])
+    assert all(ch["audio"]["duration_ms"] > 0 for p in saved["parts"] for ch in p["steps"])
 
 
 def test_a_persistent_429_still_fails_with_the_api_message(repo, monkeypatch, tmp_path):

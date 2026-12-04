@@ -13,6 +13,10 @@ from conftest import commit_file
 from test_validate import AFTER, filled_plan
 
 
+def _steps(saved):
+    return [s for p in saved["parts"] for s in p["steps"]]
+
+
 def test_cache_key_is_sha256_of_joined_fields_with_stitch_context():
     import hashlib
     expected = hashlib.sha256("fake:fake-1:v1:\x00hello\x00".encode()).hexdigest()
@@ -95,9 +99,9 @@ def test_narrate_end_to_end_fake_and_cache_hit(repo, monkeypatch):
                          capture_output=True, text=True, env=env)
     assert res.returncode == 0, res.stderr
     saved = json.loads((wtdir / "walkthrough.json").read_text())
-    assert saved["chapters"][0]["audio"]["path"] == "audio/c01.mp3"
-    assert saved["chapters"][0]["audio"]["duration_ms"] > 0
-    assert (wtdir / "audio" / "c02.mp3").exists()
+    assert saved["parts"][0]["steps"][0]["audio"]["path"] == "audio/s01.mp3"
+    assert saved["parts"][0]["steps"][0]["audio"]["duration_ms"] > 0
+    assert (wtdir / "audio" / "s02.mp3").exists()
     assert "3/3 clips, 0 cached" in res.stdout
 
     res2 = subprocess.run(["walkthrough", "narrate"], cwd=repo,
@@ -226,13 +230,13 @@ def test_dry_run_reports_configuration_and_workload_without_any_request(repo, mo
     assert result.exit_code == 0, result.output
     assert stub.calls == []  # the point of a dry run
     assert "provider: stub / stub-1 / voice v-stub" in result.output
-    assert "chapters: 3 — 0 cached, 3 to synthesize" in result.output
+    assert "steps: 3 — 0 cached, 3 to synthesize" in result.output
     # 23 + 40 + 5 characters of narration, all of it billable
     assert "characters: 68 total, 68 to synthesize" in result.output
     # 12 words at the measured MS_PER_WORD, not the nominal rate
     assert "estimated narration: 5s" in result.output
     saved = json.loads((wtdir / "walkthrough.json").read_text())
-    assert all(ch["audio"] is None for ch in saved["chapters"])
+    assert all(ch["audio"] is None for ch in _steps(saved))
 
 
 def test_dry_run_counts_cache_hits_so_the_billable_work_is_the_visible_number(repo, monkeypatch):
@@ -241,7 +245,7 @@ def test_dry_run_counts_cache_hits_so_the_billable_work_is_the_visible_number(re
     assert _run("narrate").exit_code == 0
     result = _run("narrate", "--dry-run")
 
-    assert "chapters: 3 — 3 cached, 0 to synthesize" in result.output
+    assert "steps: 3 — 3 cached, 0 to synthesize" in result.output
     assert "characters: 68 total, 0 to synthesize" in result.output
 
 
@@ -251,7 +255,7 @@ def test_dry_run_with_no_cache_bills_every_chapter(repo, monkeypatch):
     assert _run("narrate").exit_code == 0
     result = _run("narrate", "--dry-run", "--no-cache")
 
-    assert "chapters: 3 — 0 cached, 3 to synthesize" in result.output
+    assert "steps: 3 — 0 cached, 3 to synthesize" in result.output
     assert "characters: 68 total, 68 to synthesize" in result.output
 
 
@@ -266,7 +270,7 @@ def test_check_synthesizes_one_short_sample_and_leaves_the_plan_alone(repo, monk
     assert "ok — synthesized a 1s sample" in result.output
     assert not (wtdir / "audio").exists()
     saved = json.loads((wtdir / "walkthrough.json").read_text())
-    assert all(ch["audio"] is None for ch in saved["chapters"])
+    assert all(ch["audio"] is None for ch in _steps(saved))
 
 
 def test_check_needs_no_plan_because_it_only_proves_access(tmp_path, monkeypatch):
@@ -317,7 +321,7 @@ def test_progress_names_every_chapter_and_the_summary_splits_the_categories(repo
     result = _run("narrate")
 
     assert result.exit_code == 0, result.output
-    for n, cid in enumerate(("c01", "c02", "c03"), 1):
+    for n, cid in enumerate(("s01", "s02", "s03"), 1):
         assert f"[{n}/3]" in result.output
         assert cid in result.output
     assert "3/3 clips, 0 cached, 3 synthesized (0 retried), 0 failed" in result.output
@@ -355,7 +359,7 @@ def test_partial_failure_keeps_every_chapter_that_landed(repo, monkeypatch):
         provider, model, voice_id = "stub", "stub-1", "v-stub"
 
         def synthesize(self, text, out, previous_text="", next_text=""):
-            if text.startswith("The greet function"):  # c02
+            if text.startswith("The greet function"):  # s02
                 raise ProviderError("HTTP 402: quota exhausted")
             return FakeNarrator().synthesize(text, out, previous_text, next_text)
 
@@ -364,13 +368,13 @@ def test_partial_failure_keeps_every_chapter_that_landed(repo, monkeypatch):
     result = _run("narrate", "-j", "1")
 
     assert result.exit_code == 3
-    assert "c02 failed after 5 attempts" in result.output
+    assert "s02 failed after 5 attempts" in result.output
     assert "quota exhausted" in result.output
     assert "2/3 clips, 0 cached, 2 synthesized (0 retried), 1 failed" in result.output
     saved = json.loads((wtdir / "walkthrough.json").read_text())
-    audio = {ch["id"]: ch["audio"] for ch in saved["chapters"]}
-    assert audio["c01"]["duration_ms"] > 0 and audio["c03"]["duration_ms"] > 0
-    assert audio["c02"] is None
+    audio = {ch["id"]: ch["audio"] for ch in _steps(saved)}
+    assert audio["s01"]["duration_ms"] > 0 and audio["s03"]["duration_ms"] > 0
+    assert audio["s02"] is None
 
 
 def test_an_interrupted_run_resumes_without_paying_for_what_landed(repo, monkeypatch):
@@ -378,7 +382,7 @@ def test_an_interrupted_run_resumes_without_paying_for_what_landed(repo, monkeyp
         provider, model, voice_id = "stub", "stub-1", "v-stub"
 
         def synthesize(self, text, out, previous_text="", next_text=""):
-            if text == "Done.":  # c03
+            if text == "Done.":  # s03
                 raise RuntimeError("connection reset")
             return FakeNarrator().synthesize(text, out, previous_text, next_text)
 
@@ -394,4 +398,4 @@ def test_an_interrupted_run_resumes_without_paying_for_what_landed(repo, monkeyp
     assert resumed.calls == ["Done."]  # the two that landed are not re-billed
     assert "3/3 clips, 2 cached, 1 synthesized (0 retried), 0 failed" in result.output
     saved = json.loads((wtdir / "walkthrough.json").read_text())
-    assert all(ch["audio"]["duration_ms"] > 0 for ch in saved["chapters"])
+    assert all(ch["audio"]["duration_ms"] > 0 for ch in _steps(saved))

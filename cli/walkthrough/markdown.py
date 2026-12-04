@@ -13,12 +13,17 @@ def render_markdown(wt: Walkthrough) -> str:
         f"`{m.base}...{m.head}` — {m.stats.files} files, "
         f"+{m.stats.added} −{m.stats.removed}", "",
     ]
-    for i, ch in enumerate(wt.chapters, 1):
-        parts += [f"## {i}. {ch.title}", "", ch.narration, ""]
-        if ch.focus is not None:
-            f = _file_by_path(wt, ch.file)
+    for n, part in enumerate(wt.parts, 1):
+        parts += [f"## {n}. {part.title}", ""]
+        for k, st in enumerate(part.steps, 1):
+            if st.focus is None:
+                parts += [f"### {n}.{k}", "", st.narration, ""]
+                continue
+            f = _file_by_path(wt, st.file)
             lines = content_side(f).splitlines()
-            excerpt = lines[ch.focus.start - 1: ch.focus.end]
-            parts += [f"`{ch.file}:{ch.focus.start}-{ch.focus.end}`", "",
+            excerpt = lines[st.focus.start - 1: st.focus.end]
+            parts += [f"### {n}.{k} · {st.action} · "
+                      f"{st.file}:{st.focus.start}-{st.focus.end}", "",
+                      st.narration, "",
                       f"```{f.language or ''}", *excerpt, "```", ""]
     return "\n".join(parts).rstrip("\n") + "\n"

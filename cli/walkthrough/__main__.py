@@ -125,7 +125,7 @@ def validate(
 
 def _load_validated() -> Walkthrough:
     wt = _load_plan()
-    for ch in wt.chapters:
+    for ch in wt.steps():
         if ch.file is not None:
             f = next((x for x in wt.files if x.path == ch.file), None)
             if f is None or f.after is None:
@@ -164,15 +164,15 @@ def _report_dry_run(wt: Walkthrough, narrator, keys: dict[str, str],
                     no_cache: bool) -> None:
     """What the run would cost, without a single request."""
     cached_ids = set() if no_cache else {
-        ch.id for ch in wt.chapters if audio_cache.lookup(keys[ch.id]) is not None}
-    chars = sum(len(ch.narration) for ch in wt.chapters)
-    billed = sum(len(ch.narration) for ch in wt.chapters
+        ch.id for ch in wt.steps() if audio_cache.lookup(keys[ch.id]) is not None}
+    chars = sum(len(ch.narration) for ch in wt.steps())
+    billed = sum(len(ch.narration) for ch in wt.steps()
                  if ch.id not in cached_ids)
     # The measured speaking rate, the same one validate budgets against.
-    est_ms = sum(len(ch.narration.split()) for ch in wt.chapters) * MS_PER_WORD
+    est_ms = sum(len(ch.narration.split()) for ch in wt.steps()) * MS_PER_WORD
     typer.echo(f"provider: {_narrator_line(narrator)}")
-    typer.echo(f"chapters: {len(wt.chapters)} — {len(cached_ids)} cached, "
-               f"{len(wt.chapters) - len(cached_ids)} to synthesize")
+    typer.echo(f"steps: {len(wt.steps())} — {len(cached_ids)} cached, "
+               f"{len(wt.steps()) - len(cached_ids)} to synthesize")
     typer.echo(f"characters: {chars} total, {billed} to synthesize")
     typer.echo(f"estimated narration: {_fmt_duration(est_ms)}")
     typer.echo("dry run — no requests made")
@@ -199,7 +199,7 @@ def narrate(
     check: bool = typer.Option(False, "--check",
                                help="Synthesize one short sample to verify access, then exit"),
 ) -> None:
-    """Synthesize narration; fills chapters[].audio."""
+    """Synthesize narration; fills steps[].audio."""
     if dry_run and check:
         raise typer.BadParameter("--dry-run and --check are mutually exclusive")
     # A 429 flips the whole run to serial rather than retrying into the same
@@ -219,17 +219,18 @@ def narrate(
         return
     wt = _load_validated()
     # Request-stitching context: neighbors' narration keeps tone continuous.
+    steps = wt.steps()
     stitch = {
-        ch.id: (wt.chapters[i - 1].narration if i > 0 else "",
-                wt.chapters[i + 1].narration if i + 1 < len(wt.chapters) else "")
-        for i, ch in enumerate(wt.chapters)
+        ch.id: (steps[i - 1].narration if i > 0 else "",
+                steps[i + 1].narration if i + 1 < len(steps) else "")
+        for i, ch in enumerate(steps)
     }
     keys = {
         ch.id: audio_cache.cache_key(narrator.provider, narrator.model,
                                      narrator.voice_id, ch.narration,
                                      previous_text=stitch[ch.id][0],
                                      next_text=stitch[ch.id][1])
-        for ch in wt.chapters
+        for ch in wt.steps()
     }
     if dry_run:
         _report_dry_run(wt, narrator, keys, no_cache)
@@ -251,7 +252,7 @@ def narrate(
             if ref is not None:
                 ch.audio = ref
                 _save_plan(wt)  # an interrupted run keeps what already landed
-            typer.echo(f"[{done}/{len(wt.chapters)}] {ch.id} {kind}{note}", err=True)
+            typer.echo(f"[{done}/{len(wt.steps())}] {ch.id} {kind}{note}", err=True)
 
     def one(ch) -> None:
         out = AUDIO_DIR / f"{ch.id}.mp3"
@@ -300,10 +301,10 @@ def narrate(
                f" on attempt {retries + 1}" if retries else "", retried=bool(retries))
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        list(pool.map(one, wt.chapters))
+        list(pool.map(one, wt.steps()))
 
     landed = counts["cached"] + counts["synthesized"]
-    typer.echo(f"{landed}/{len(wt.chapters)} clips, {counts['cached']} cached, "
+    typer.echo(f"{landed}/{len(wt.steps())} clips, {counts['cached']} cached, "
                f"{counts['synthesized']} synthesized ({counts['retried']} retried), "
                f"{counts['failed']} failed")
     if counts["failed"]:
@@ -312,8 +313,8 @@ def narrate(
 
 def _staged_renderer() -> Path:
     wt = _load_validated()
-    if any(ch.audio is None for ch in wt.chapters):
-        _fail(["chapters have no audio — run `walkthrough narrate` first"])
+    if any(ch.audio is None for ch in wt.steps()):
+        _fail(["steps have no audio — run `walkthrough narrate` first"])
     try:
         require_node()
     except ToolingMissing as e:
