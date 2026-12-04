@@ -4,7 +4,8 @@ import { FPS } from "./Root";
 import { Walkthrough } from "./Walkthrough";
 import { buildCues, cueAt } from "./lib/captions";
 import { WalkthroughSchema, type Walkthrough as WT } from "./lib/schema";
-import { buildTimeline, chapterIndexAt, totalFrames } from "./lib/timeline";
+import { layoutWalkthrough } from "./lib/steps";
+import { stepIndexAt, totalFrames } from "./lib/timeline";
 import "./player.css";
 
 const SEEK_SMALL_S = 5;
@@ -12,7 +13,7 @@ const SEEK_LARGE_S = 10;
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 // Both of these are props of <Player>. The shell re-renders on every frame to
-// drive the caption and the current chapter, and a fresh object identity here
+// drive the caption and the current part, and a fresh object identity here
 // restarts the player's media pipeline while the previous one keeps playing —
 // the same narration a few milliseconds behind itself, over and over.
 const PLAYER_STYLE = { width: "100%", backgroundColor: "#181818" } as const;
@@ -52,7 +53,7 @@ export const PlayerPage: React.FC = () => {
       .catch((e) => setError(String(e)));
   }, []);
 
-  // Playback state drives the caption, the current chapter, and what the status
+  // Playback state drives the caption, the current part, and what the status
   // region announces, so it is mirrored into React state rather than polled.
   useEffect(() => {
     const player = ref.current;
@@ -82,17 +83,17 @@ export const PlayerPage: React.FC = () => {
     };
   }, [data]);
 
-  const timeline = useMemo(
-    () => (data ? buildTimeline(data.chapters, FPS) : []),
-    [data],
-  );
+  const layout = useMemo(() => (data ? layoutWalkthrough(data, FPS) : null), [data]);
+  const steps = layout?.steps ?? [];
+  const timeline = layout?.timeline ?? [];
+  const partStarts = layout?.partStarts ?? [];
   const cues = useMemo(
-    () => (data ? buildCues(data.chapters, timeline, FPS) : []),
-    [data, timeline],
+    () => (layout ? buildCues(layout.steps, layout.timeline, FPS) : []),
+    [layout],
   );
   const inputProps = useMemo(() => ({ data: data as WT }), [data]);
   const duration = Math.max(1, totalFrames(timeline));
-  const active = chapterIndexAt(timeline, frame);
+  const active = steps[stepIndexAt(timeline, frame)]?.partIndex ?? 0;
   const caption = captionsOn ? cueAt(cues, frame)?.text ?? "" : "";
 
   const seekTo = useCallback((f: number) => {
@@ -105,12 +106,12 @@ export const PlayerPage: React.FC = () => {
     seekTo((ref.current?.getCurrentFrame() ?? frame) + seconds * FPS);
   }, [frame, seekTo]);
 
-  const goToChapter = useCallback((i: number) => {
+  const goToPart = useCallback((i: number) => {
     if (!data) return;
-    const index = Math.max(0, Math.min(data.chapters.length - 1, i));
-    seekTo(timeline[index].from);
-    setStatus(`Chapter ${index + 1} of ${data.chapters.length}: ${data.chapters[index].title}`);
-  }, [data, seekTo, timeline]);
+    const index = Math.max(0, Math.min(data.parts.length - 1, i));
+    seekTo(timeline[partStarts[index]].from);
+    setStatus(`Part ${index + 1} of ${data.parts.length}: ${data.parts[index].title}`);
+  }, [data, partStarts, seekTo, timeline]);
 
   const toggle = useCallback(() => {
     // The status text comes from the play/pause events, not from here: those
@@ -193,19 +194,19 @@ export const PlayerPage: React.FC = () => {
         return;
       case "p":
         handled();
-        goToChapter(active - 1);
+        goToPart(active - 1);
         return;
       case "n":
         handled();
-        goToChapter(active + 1);
+        goToPart(active + 1);
         return;
       case "Home":
         handled();
-        goToChapter(0);
+        goToPart(0);
         return;
       case "End":
         handled();
-        goToChapter(timeline.length - 1);
+        goToPart((data?.parts.length ?? 1) - 1);
         return;
       case ",":
       case "<":
@@ -230,7 +231,7 @@ export const PlayerPage: React.FC = () => {
         return;
       default:
     }
-  }, [active, goToChapter, seekBy, stepSpeed, timeline.length, toggle, toggleMute]);
+  }, [active, data, goToPart, seekBy, stepSpeed, toggle, toggleMute]);
 
   useEffect(() => {
     document.addEventListener("keydown", onKeyDown, true);
@@ -255,18 +256,18 @@ export const PlayerPage: React.FC = () => {
   return (
     <div className="wt">
       <a className="wt-skip" href="#wt-player">Skip to player</a>
-      <nav className="wt-nav" aria-label="Chapters">
+      <nav className="wt-nav" aria-label="Parts">
         <h1 className="wt-title">{data.meta.title}</h1>
         <ol>
-          {data.chapters.map((ch, i) => (
-            <li key={ch.id}>
+          {data.parts.map((part, i) => (
+            <li key={part.id}>
               <button
                 type="button"
                 className="wt-chapter"
                 aria-current={i === active ? "true" : undefined}
-                onClick={() => goToChapter(i)}
+                onClick={() => goToPart(i)}
               >
-                {i + 1}. {ch.title}
+                {i + 1}. {part.title}
               </button>
             </li>
           ))}
@@ -300,11 +301,11 @@ export const PlayerPage: React.FC = () => {
         <div className="wt-controls" role="group" aria-label="Playback controls">
           <div className="wt-row">
           <button type="button" onClick={toggle}>{playing ? "Pause" : "Play"}</button>
-          <button type="button" onClick={() => goToChapter(active - 1)}>
-            Previous chapter
+          <button type="button" onClick={() => goToPart(active - 1)}>
+            Previous part
           </button>
-          <button type="button" onClick={() => goToChapter(active + 1)}>
-            Next chapter
+          <button type="button" onClick={() => goToPart(active + 1)}>
+            Next part
           </button>
           <button type="button" onClick={() => seekBy(-SEEK_SMALL_S)}>
             Back {SEEK_SMALL_S}s
@@ -361,8 +362,8 @@ export const PlayerPage: React.FC = () => {
             <li><kbd>Space</kbd> or <kbd>K</kbd> — play or pause</li>
             <li><kbd>←</kbd> / <kbd>→</kbd> — back or forward {SEEK_SMALL_S} seconds</li>
             <li><kbd>J</kbd> / <kbd>L</kbd> — back or forward {SEEK_LARGE_S} seconds</li>
-            <li><kbd>P</kbd> / <kbd>N</kbd> — previous or next chapter</li>
-            <li><kbd>Home</kbd> / <kbd>End</kbd> — first or last chapter</li>
+            <li><kbd>P</kbd> / <kbd>N</kbd> — previous or next part</li>
+            <li><kbd>Home</kbd> / <kbd>End</kbd> — first or last part</li>
             <li><kbd>,</kbd> / <kbd>.</kbd> — slower or faster</li>
             <li><kbd>C</kbd> — captions, <kbd>M</kbd> — mute</li>
           </ul>
@@ -371,19 +372,21 @@ export const PlayerPage: React.FC = () => {
         <section className="wt-section" aria-labelledby="wt-transcript-heading">
           <h2 id="wt-transcript-heading">Transcript</h2>
           <ol className="wt-transcript">
-            {data.chapters.map((ch, i) => (
-              <li key={ch.id}>
+            {data.parts.map((part, i) => (
+              <li key={part.id}>
                 <h3>
                   <button
                     type="button"
                     className="wt-jump"
                     aria-current={i === active ? "true" : undefined}
-                    onClick={() => goToChapter(i)}
+                    onClick={() => goToPart(i)}
                   >
-                    {i + 1}. {ch.title}
+                    {i + 1}. {part.title}
                   </button>
                 </h3>
-                <p>{ch.narration}</p>
+                {part.steps.map((step) => (
+                  <p key={step.id}>{step.narration}</p>
+                ))}
               </li>
             ))}
           </ol>

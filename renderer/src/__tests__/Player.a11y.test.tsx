@@ -39,9 +39,14 @@ vi.mock("@remotion/player", async () => {
 import fixture from "../fixtures/walkthrough.json";
 import { PlayerPage } from "../Player";
 import { FPS } from "../Root";
-import { buildTimeline } from "../lib/timeline";
+import { WalkthroughSchema } from "../lib/schema";
+import { layoutWalkthrough } from "../lib/steps";
 
-const timeline = buildTimeline(fixture.chapters as never, FPS);
+const { steps, timeline, partStarts } = layoutWalkthrough(
+  WalkthroughSchema.parse(fixture),
+  FPS,
+);
+const partFrom = (i: number) => timeline[partStarts[i]].from;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,7 +64,7 @@ afterEach(() => {
 
 async function renderPlayer() {
   const utils = render(<PlayerPage />);
-  await screen.findByRole("navigation", { name: "Chapters" });
+  await screen.findByRole("navigation", { name: "Parts" });
   return utils;
 }
 
@@ -85,24 +90,24 @@ describe("player shell accessibility", () => {
   });
 });
 
-describe("chapter navigation without a mouse", () => {
-  it("renders chapters as buttons in a list and marks the current one", async () => {
+describe("part navigation without a mouse", () => {
+  it("renders parts as buttons in a list and marks the current one", async () => {
     await renderPlayer();
-    const nav = screen.getByRole("navigation", { name: "Chapters" });
+    const nav = screen.getByRole("navigation", { name: "Parts" });
     const buttons = within(nav).getAllByRole("button");
-    expect(buttons).toHaveLength(fixture.chapters.length);
+    expect(buttons).toHaveLength(fixture.parts.length);
     expect(buttons[0].getAttribute("aria-current")).toBe("true");
     expect(buttons[1].getAttribute("aria-current")).toBeNull();
   });
 
-  it("every chapter button is reachable by tab and seeks when activated", async () => {
+  it("every part button is reachable by tab and seeks when activated", async () => {
     await renderPlayer();
-    const nav = screen.getByRole("navigation", { name: "Chapters" });
+    const nav = screen.getByRole("navigation", { name: "Parts" });
     const third = within(nav).getAllByRole("button")[2];
     third.focus();
     expect(document.activeElement).toBe(third);
     fireEvent.click(third); // what Enter and Space do to a native button
-    expect(player.seekTo).toHaveBeenCalledWith(timeline[2].from);
+    expect(player.seekTo).toHaveBeenCalledWith(partFrom(2));
   });
 });
 
@@ -110,7 +115,7 @@ describe("keyboard shortcuts", () => {
   const press = (key: string) =>
     fireEvent.keyDown(screen.getByTestId("stage"), { key });
 
-  it("plays, seeks, and moves between chapters from the keyboard", async () => {
+  it("plays, seeks, and moves between parts from the keyboard", async () => {
     await renderPlayer();
     press("k");
     expect(player.toggle).toHaveBeenCalledTimes(1);
@@ -123,11 +128,23 @@ describe("keyboard shortcuts", () => {
     expect(player.seekTo).toHaveBeenLastCalledWith(0); // clamped at the start
 
     press("n");
-    expect(player.seekTo).toHaveBeenLastCalledWith(timeline[1].from);
+    expect(player.seekTo).toHaveBeenLastCalledWith(partFrom(1));
     press("End");
-    expect(player.seekTo).toHaveBeenLastCalledWith(timeline[timeline.length - 1].from);
+    expect(player.seekTo).toHaveBeenLastCalledWith(partFrom(fixture.parts.length - 1));
     press("Home");
     expect(player.seekTo).toHaveBeenLastCalledWith(0);
+    press("n");
+    press("p");
+    expect(player.seekTo).toHaveBeenLastCalledWith(0);
+  });
+
+  it("next part from the last part stays on the last part", async () => {
+    await renderPlayer();
+    press("End");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Part 5 of 5: Closing"));
+    press("n");
+    expect(player.seekTo).toHaveBeenLastCalledWith(partFrom(4));
+    expect(screen.getByRole("status").textContent).toContain("Part 5 of 5");
   });
 
   it("changes speed and toggles captions and mute", async () => {
@@ -157,18 +174,19 @@ describe("keyboard shortcuts", () => {
 });
 
 describe("captions and transcript", () => {
-  it("shows the first cue of the current chapter by default", async () => {
+  it("shows the first cue of the current part by default", async () => {
     await renderPlayer();
     const captions = screen.getByRole("region", { name: "Captions" });
-    expect(fixture.chapters[0].narration).toContain(captions.textContent!.trim());
+    expect(fixture.parts[0].steps[0].narration).toContain(captions.textContent!.trim());
   });
 
-  it("carries the full narration of every chapter in the transcript", async () => {
+  it("carries the narration of every step in the transcript", async () => {
     await renderPlayer();
     const transcript = screen.getByRole("region", { name: "Transcript" });
-    for (const ch of fixture.chapters) {
-      expect(transcript.textContent).toContain(ch.narration);
+    for (const step of steps) {
+      expect(transcript.textContent).toContain(step.narration);
     }
+    expect(within(transcript).getAllByRole("button")).toHaveLength(fixture.parts.length);
   });
 });
 
@@ -224,7 +242,7 @@ describe("fullscreen", () => {
     expect(requestFullscreen).toHaveBeenCalledTimes(1);
     expect(player.requestFullscreen).not.toHaveBeenCalled();
     expect(target).not.toBeNull();
-    for (const name of ["Play", "Previous chapter", "Next chapter", "Captions", "Mute"]) {
+    for (const name of ["Play", "Previous part", "Next part", "Captions", "Mute"]) {
       expect(target!.contains(screen.getByRole("button", { name }))).toBe(true);
     }
     expect(target!.contains(screen.getByRole("slider", { name: "Seek" }))).toBe(true);
