@@ -22,9 +22,9 @@ describe("buildTimeline", () => {
     const targets = [{ y: 0, scale: 1 }, { y: -280, scale: 1 }];
     const t = buildTimeline(steps, targets, 30);
     expect(t[0]).toEqual({ id: "s1", from: 0, durationInFrames: LEAD_MOVE + 30 + TAIL_STEP, lead: LEAD_MOVE });
-    expect(t[1]).toEqual({ id: "s2", from: 66, durationInFrames: LEAD_MOVE + 75 + TAIL_PART, lead: LEAD_MOVE });
+    expect(t[1]).toEqual({ id: "s2", from: LEAD_MOVE + 30 + TAIL_STEP, durationInFrames: LEAD_MOVE + 75 + TAIL_PART, lead: LEAD_MOVE });
     expect(t[1].from).toBe(t[0].from + t[0].durationInFrames);
-    expect(totalFrames(t)).toBe(66 + 126);
+    expect(totalFrames(t)).toBe(2 * LEAD_MOVE + 30 + 75 + TAIL_STEP + TAIL_PART);
   });
 
   it("overview and closing lead by LEAD_SLIDE", () => {

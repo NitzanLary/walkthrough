@@ -5,7 +5,7 @@ import { wrapLines, type VisualRow } from "./wrap";
 
 // Silence before a step's audio, in frames at 30 fps. A camera move gets time to
 // land before speech; a highlight in place only needs a beat.
-export const LEAD_MOVE = 30;
+export const LEAD_MOVE = 45;
 export const LEAD_STILL = 9;
 export const LEAD_SLIDE = 15;
 // Silence after a step's audio. A part's last step holds longer to mark the boundary.

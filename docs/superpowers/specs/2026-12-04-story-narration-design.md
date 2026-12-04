@@ -56,8 +56,8 @@ what's on screen. A longer video is fine if the extra time buys clarity. Padding
 - Accuracy traded for flow: a claim the code on screen or the change's history
   doesn't support.
 - A narrator who talks about itself, the tool or the agent.
-- Silences longer than the pauses set out under Timing: about 1.2 s between clips
-  around a camera move, and about 1.7 s at a part boundary.
+- Silences longer than the pauses set out under Timing: about 1.7 s between clips
+  around a camera move, and about 2.2 s at a part boundary.
 
 ## Diagnosis (current state)
 
@@ -151,17 +151,17 @@ A step's length is `lead + audio + tail` in frames, at 30 fps:
 
 | Constant | Value | When |
 |---|---|---|
-| `LEAD_MOVE` | 30 frames (1.0 s) | The camera target differs from the previous step's (a new file, a new framing, or the first code step) |
+| `LEAD_MOVE` | 45 frames (1.5 s) | The camera target differs from the previous step's (a new file, a new framing, or the first code step) |
 | `LEAD_STILL` | 9 frames (0.3 s) | Same target: a `highlight` in place |
 | `LEAD_SLIDE` | 15 frames | `overview` and `closing` |
 | `TAIL_STEP` | 6 frames (0.2 s) | After a step that is not the last in its part |
 | `TAIL_PART` | 21 frames (0.7 s) | After a part's last step, to mark the boundary |
 
-The silence between two clips is the tail plus the next step's lead: about 1.2 s around a
-camera move, 0.5 s for a highlight in place, and 1.7 s at a part boundary. The anti-goal
+The silence between two clips is the tail plus the next step's lead: about 1.7 s around a
+camera move, 0.5 s for a highlight in place, and 2.2 s at a part boundary. The anti-goal
 is measured against these gaps. The tail before a move is cut from today's 0.5 s to 0.2 s
 so the gap stays near the "about 1 s" the user chose. The camera spring stays at
-20 frames, so with `LEAD_MOVE` the camera is still for about 0.3 s before speech. These
+20 frames, so with `LEAD_MOVE` the camera is still for about 0.8 s before speech. These
 are starting values. *(My call. They are constants the user tunes after watching the
 comparison; see Verification.)*
 
@@ -196,7 +196,7 @@ where the viewer sees it, without porting the camera math to Python for `validat
   - focus caps tighten: `zoom` ≤ 15 lines and every other action ≤ 30 lines
     (errors). *(My call. Today they are 20 and 60. Steps should frame what the
     narration talks about, usually 3–15 lines.)*
-  - the per-step ceiling is 20 s spoken, 45 words at `MS_PER_WORD` (warning: 20 000 ÷ 435).
+  - the per-step ceiling is 26 s spoken, 60 words at `MS_PER_WORD` (warning: 26 100 ÷ 435).
     It replaces the 25 s chapter ceiling.
   - the total budget becomes `clamp(changed_lines × 0.9, 90, 900)` seconds
     (warning). *(My call: double today's rate, raise the cap from 10 to 15 minutes.
@@ -233,7 +233,7 @@ the cuts.
 usually 3–15. Use `show` when first arriving in a file, `zoom` for the lines that matter
 most, `scroll` to move further through the same file, and `highlight` to point at lines
 already in frame (no camera travel). A part usually has 2–6 steps. Each step's
-narration stays at or under 45 words.
+narration stays at or under 60 words.
 
 **Step 7: voice.** These are the rules the before/after below follows:
 - The audience is a developer fluent in the language, new to this codebase and to this
@@ -396,8 +396,8 @@ That is a projection, and the comparison will measure it.
 
 - No `hook` field; the hook is the first spoken sentence (reverses what I said earlier).
 - Player navigation works on parts only; steps have no titles.
-- Timing constants: 1.0 s, 0.3 s and 0.5 s leads; 0.2 s and 0.7 s tails, giving gaps of
-  about 1.2 s around a move and 1.7 s at a part boundary. The user tunes them after the
+- Timing constants: 1.5 s, 0.3 s and 0.5 s leads; 0.2 s and 0.7 s tails, giving gaps of
+  about 1.7 s around a move and 2.2 s at a part boundary. The user tunes them after the
   comparison.
 - A `highlight` whose lines are out of frame gets its own framing and the longer lead.
 - Focus caps: `zoom` ≤ 15 lines, everything else ≤ 30. Each step's narration ≤ 45

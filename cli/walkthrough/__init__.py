@@ -10,4 +10,4 @@ AUDIO_DIR = WT_DIR / "audio"
 MS_PER_WORD = 435
 # Per-step ceiling from the authoring rules; longer explanations split into a
 # zoom + scroll pair rather than running as one static shot.
-STEP_BUDGET_MS = 20_000
+STEP_BUDGET_MS = 26_100

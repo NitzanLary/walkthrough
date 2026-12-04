@@ -160,7 +160,7 @@ def test_skill_md_points_only_at_files_that_exist():
 
 def test_skill_md_states_the_enforced_numbers():
     text = (REPO / "skills/walkthrough/SKILL.md").read_text()
-    for number in ("0.9", "90, 900", "45 words", "15 lines", "30 lines"):
+    for number in ("0.9", "90, 900", "60 words", "15 lines", "30 lines"):
         assert number in text, number
 
 

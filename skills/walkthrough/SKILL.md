@@ -83,8 +83,8 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
      Use `highlight` only for lines already in frame; `scroll` otherwise.
 
    Any focus spans at most 30 lines; split a larger region into steps. A part
-   usually has 2–6 steps. Each step's narration stays at or under 45 words,
-   counted (about 20 s); split a longer explanation into two steps rather
+   usually has 2–6 steps. Each step's narration stays at or under 60 words,
+   counted (about 26 s); split a longer explanation into two steps rather
    than one long shot. The player pauses after every camera move so the
    viewer can read; do not fill that pause with narration about nothing.
 
@@ -170,14 +170,14 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    `validate` also rejects a `zoom` whose focus spans more than 15 lines, and
    any focus over 30 lines; each message names the step, as
    `parts[i].steps[j] (id)` or `parts.i.steps.j`, and the fix. Its other warnings exit 0 but are
-   not optional, and step 10 resolves every one: a step over 45 words (the
-   20 s ceiling), narration over the total budget, and a file that no step
+   not optional, and step 10 resolves every one: a step over 60 words (the
+   26 s ceiling), narration over the total budget, and a file that no step
    shows.
 
 10. **Coverage self-review.** Check the plan yourself against this list, fix
     the JSON inline, then rerun `WT validate` until it exits 0, with
     the same cap of 3 attempts and the same gate as step 9:
-    1. Every step-9 warning is resolved. Cut a step over 45 words, or split
+    1. Every step-9 warning is resolved. Cut a step over 60 words, or split
        it into two steps. Merge or cut steps and parts until the total fits
        the budget. For a file that no step shows, either show it, move it to
        `meta.skipped`, or name it in the incidental part's narration. The

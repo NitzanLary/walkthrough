@@ -107,7 +107,7 @@ problem (tooling missing, or another render already holds the output path).
 
 `validate` checks the plan against the schema and the recorded SHAs, corrects
 small anchor drift, and rejects a `zoom` over 15 lines and any focus over 30
-lines. It warns, still exiting 0, when a step's narration runs past 20 s (45
+lines. It warns, still exiting 0, when a step's narration runs past 26 s (60
 words), when the whole narration runs past the budget (`--budget`, default
 `clamp((added + removed) × 0.9, 90, 900)` seconds from `meta.stats`), and when
 a file in `files[]` is shown by no step.

@@ -130,7 +130,7 @@ def test_narration_budget_warns_only_past_the_step_ceiling():
     assert len(warnings) == 1
     assert "parts[1].steps[0] (s02)" in warnings[0]
     assert f"{ceiling_words + 1} words" in warnings[0]
-    assert "20s step ceiling (45 words)" in warnings[0]
+    assert "26s step ceiling (60 words)" in warnings[0]
     assert "split" in warnings[0]
 
 
@@ -392,7 +392,7 @@ def test_small_example_obeys_step_caps():
     data = json.loads((REPO / "skills/walkthrough/examples/small.json").read_text())
     wt = Walkthrough.model_validate(data)
     assert check_zoom_span(wt) == []
-    assert [st.id for st in wt.steps() if len(st.narration.split()) > 45] == []
+    assert [st.id for st in wt.steps() if len(st.narration.split()) > 60] == []
 
 
 def test_small_example_has_a_multi_step_part():
