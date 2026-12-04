@@ -6,41 +6,44 @@ import { CodePane } from "./components/CodePane";
 import { LowerThird } from "./components/LowerThird";
 import { Overview } from "./components/Overview";
 import { Window } from "./components/Window";
-import type { Chapter, Walkthrough as WT } from "./lib/schema";
-import { buildTimeline, chapterTargets, dimFor, type CameraTarget } from "./lib/timeline";
+import type { Walkthrough as WT } from "./lib/schema";
+import { layoutWalkthrough, type FlatStep } from "./lib/steps";
+import { dimFor, type CameraTarget } from "./lib/timeline";
 
-// A chapter's narration has to be sounding by the time its first frame is up.
+// A step's narration has to be sounding by the time its lead is over.
 // The player runs the timeline off the wall clock whether or not the clip has
 // started, and once the clip is 0.65 s behind, it seeks the clip forward to
-// catch up: the chapter opens partway into its first sentence. Three things
+// catch up: the step opens partway into its first sentence. Three things
 // keep the clip from falling that far behind.
 //
-// - The chapter is mounted this long before its first frame, invisibly. A clip
-//   is only requested once its chapter is mounted, and takes about a second to
+// - The step is mounted this long before its first frame, invisibly. A clip
+//   is only requested once its step is mounted, and takes about a second to
 //   arrive over a network. The same lead keeps the cost of building the
-//   chapter's code pane off the cut.
+//   step's code pane off the cut.
 // - preload="auto". The player's audio elements default to "metadata", and
 //   Chromium parks such an element once it has loaded; play() then takes about
 //   half a second to produce sound.
 // - pauseWhenBuffering holds the timeline while the clip still cannot play: a
-//   jump to a chapter that was never premounted, or a slow link.
+//   jump to a step that was never premounted, or a slow link.
 const PREMOUNT_S = 2;
+// How long a part's title card stays up, in frames. LowerThird fades out by then.
+const TITLE_CARD_FRAMES = 90;
 
-const CodeChapter: React.FC<{
+const CodeStep: React.FC<{
   data: WT;
-  chapter: Chapter;
+  step: FlatStep;
   prev: CameraTarget | null;
   target: CameraTarget;
-}> = ({ data, chapter, prev, target }) => {
-  const file = data.files.find((f) => f.path === chapter.file)!;
+}> = ({ data, step, prev, target }) => {
+  const file = data.files.find((f) => f.path === step.file)!;
   return (
     <Window file={file}>
       <Camera prev={prev} target={target}>
         <CodePane
           file={file}
-          focus={chapter.focus ?? null}
-          dim={dimFor(chapter.action)}
-          pulse={chapter.action === "highlight"}
+          focus={step.focus ?? null}
+          dim={dimFor(step.action)}
+          pulse={step.action === "highlight"}
         />
       </Camera>
     </Window>
@@ -50,46 +53,62 @@ const CodeChapter: React.FC<{
 export const Walkthrough: React.FC<{ data: WT }> = ({ data }) => {
   const { fps } = useVideoConfig();
   if (!data) return <AbsoluteFill style={{ backgroundColor: "#1f1f1f" }} />;
-  const timeline = buildTimeline(data.chapters, fps);
-  const targets = chapterTargets(data);
+  const { steps, targets, timeline, partStarts } = layoutWalkthrough(data, fps);
+  const premountFor = Math.round(PREMOUNT_S * fps);
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#181818" }}>
-      {data.chapters.map((ch, i) => {
+      {steps.map((st, i) => {
         const t = timeline[i];
-        // Spring starts from the previous chapter's target only when it showed
+        // Spring starts from the previous step's target only when it showed
         // the same file (scroll/highlight continuity); otherwise from top.
-        const samePrevFile = i > 0 && data.chapters[i - 1].file === ch.file;
+        const samePrevFile = i > 0 && steps[i - 1].file === st.file;
         const prev = samePrevFile ? targets[i - 1] : { y: 0, scale: 1 };
         return (
           <Sequence
-            key={ch.id}
+            key={st.id}
             from={t.from}
             durationInFrames={t.durationInFrames}
-            premountFor={Math.round(PREMOUNT_S * fps)}
+            premountFor={premountFor}
           >
-            {/* Remotion's HTML5 audio, not @remotion/media: the latter plays
-                through the Web Audio API, where playbackRate resamples the
-                buffer and takes the pitch up with it. An <audio> element
-                time-stretches instead — but only if asked, since Remotion
-                writes preservesPitch through verbatim and undefined is false. */}
-            <Audio
-              src={staticFile(ch.audio.path)}
-              preservePitch
-              preload="auto"
-              pauseWhenBuffering
-            />
-            {ch.action === "overview" ? (
+            {/* The narration waits out the step's lead, so the camera lands
+                before anyone speaks. Premounted like the step itself, so the
+                clip is still requested before the step is on screen. Not
+                layout="none": Remotion ignores premountFor on such a Sequence. */}
+            <Sequence from={t.lead} premountFor={premountFor}>
+              {/* Remotion's HTML5 audio, not @remotion/media: the latter plays
+                  through the Web Audio API, where playbackRate resamples the
+                  buffer and takes the pitch up with it. An <audio> element
+                  time-stretches instead — but only if asked, since Remotion
+                  writes preservesPitch through verbatim and undefined is false. */}
+              <Audio
+                src={staticFile(st.audio.path)}
+                preservePitch
+                preload="auto"
+                pauseWhenBuffering
+              />
+            </Sequence>
+            {st.action === "overview" ? (
               <Overview data={data} />
-            ) : ch.action === "closing" ? (
-              <Closing chapter={ch} />
+            ) : st.action === "closing" ? (
+              <Closing step={st} />
             ) : (
-              <CodeChapter data={data} chapter={ch} prev={prev} target={targets[i]!} />
+              <CodeStep data={data} step={st} prev={prev} target={targets[i]!} />
             )}
-            <LowerThird title={ch.title} />
           </Sequence>
         );
       })}
+      {/* One title card per part, in a Sequence of its own so that a short
+          first step cannot cut it off. */}
+      {data.parts.map((part, i) => (
+        <Sequence
+          key={part.id}
+          from={timeline[partStarts[i]].from}
+          durationInFrames={TITLE_CARD_FRAMES}
+        >
+          <LowerThird title={part.title} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 };

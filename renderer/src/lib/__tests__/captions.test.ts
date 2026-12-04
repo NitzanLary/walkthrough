@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { MAX_CUE_CHARS, buildCues, cueAt, splitNarration } from "../captions";
-import { buildTimeline } from "../timeline";
+import { LEAD_MOVE, buildTimeline } from "../timeline";
+import type { FlatStep } from "../steps";
 
-const chapter = (id: string, narration: string, duration_ms: number) =>
-  ({ id, narration, audio: { path: `audio/${id}.mp3`, duration_ms } }) as never;
+// Each step shows a file with no camera target, so each opens on a LEAD_MOVE.
+const step = (id: string, narration: string, duration_ms: number) =>
+  ({
+    id, action: "show", file: "f.py", narration,
+    audio: { path: `audio/${id}.mp3`, duration_ms }, lastInPart: true,
+  }) as unknown as FlatStep;
+const timelineFor = (steps: FlatStep[]) => buildTimeline(steps, steps.map(() => null), 30);
 
 describe("splitNarration", () => {
   it("splits on sentence boundaries and keeps the terminator", () => {
@@ -28,23 +34,24 @@ describe("splitNarration", () => {
 });
 
 describe("buildCues", () => {
-  const chapters = [
-    chapter("c1", "First sentence. Second one here.", 4000),
-    chapter("c2", "Only one.", 2000),
+  const steps = [
+    step("c1", "First sentence. Second one here.", 4000),
+    step("c2", "Only one.", 2000),
   ];
-  const timeline = buildTimeline(chapters, 30);
-  const cues = buildCues(chapters, timeline, 30);
+  const timeline = timelineFor(steps);
+  const cues = buildCues(steps, timeline, 30);
 
-  it("tiles each chapter's audio with no gap and no overlap", () => {
-    const first = cues.filter((c) => c.chapterIndex === 0);
+  it("tiles each step's audio with no gap and no overlap", () => {
+    const first = cues.filter((c) => c.stepIndex === 0);
+    const t = timeline[0];
     expect(first).toHaveLength(2);
-    expect(first[0].from).toBe(timeline[0].from);
+    expect(first[0].from).toBe(t.from + t.lead);
     expect(first[1].from).toBe(first[0].from + first[0].durationInFrames);
     const end = first[1].from + first[1].durationInFrames;
-    expect(end).toBe(timeline[0].from + 120); // 4000ms at 30fps
+    expect(end).toBe(t.from + t.lead + 120); // 4000ms at 30fps
   });
 
-  it("stops before the chapter's trailing silence", () => {
+  it("stops before the step's trailing silence", () => {
     const last = cues[cues.length - 1];
     const t = timeline[1];
     expect(last.from + last.durationInFrames).toBeLessThan(t.from + t.durationInFrames);
@@ -58,15 +65,23 @@ describe("buildCues", () => {
 });
 
 describe("cueAt", () => {
-  const chapters = [chapter("c1", "First sentence. Second one here.", 4000)];
-  const cues = buildCues(chapters, buildTimeline(chapters, 30), 30);
+  const steps = [step("c1", "First sentence. Second one here.", 4000)];
+  const [t] = timelineFor(steps);
+  const cues = buildCues(steps, [t], 30);
+  const start = t.from + t.lead;
 
   it("returns the cue covering the frame", () => {
-    expect(cueAt(cues, 0)?.text).toBe("First sentence.");
-    expect(cueAt(cues, 119)?.text).toBe("Second one here.");
+    expect(cueAt(cues, start)?.text).toBe("First sentence.");
+    expect(cueAt(cues, start + 119)?.text).toBe("Second one here.");
   });
 
   it("returns null once the narration is over", () => {
-    expect(cueAt(cues, 120)).toBeNull();
+    expect(cueAt(cues, start + 120)).toBeNull();
+  });
+
+  it("no cue covers a frame inside the step's lead", () => {
+    expect(t.lead).toBe(LEAD_MOVE);
+    expect(cueAt(cues, t.from + t.lead - 1)).toBeNull();
+    expect(cueAt(cues, t.from + t.lead)).toBe(cues[0]);
   });
 });

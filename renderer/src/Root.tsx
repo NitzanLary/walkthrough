@@ -2,7 +2,8 @@ import React from "react";
 import { Composition, staticFile } from "remotion";
 import { Walkthrough } from "./Walkthrough";
 import { WalkthroughSchema, type Walkthrough as WT } from "./lib/schema";
-import { buildTimeline, totalFrames } from "./lib/timeline";
+import { layoutWalkthrough } from "./lib/steps";
+import { totalFrames } from "./lib/timeline";
 
 export const FPS = 30;
 
@@ -19,7 +20,7 @@ export const Root: React.FC = () => (
       const res = await fetch(staticFile("walkthrough.json"));
       const data = WalkthroughSchema.parse(await res.json());
       return {
-        durationInFrames: Math.max(1, totalFrames(buildTimeline(data.chapters, FPS))),
+        durationInFrames: Math.max(1, totalFrames(layoutWalkthrough(data, FPS).timeline)),
         props: { data },
       };
     }}

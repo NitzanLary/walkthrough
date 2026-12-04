@@ -1,15 +1,15 @@
-/** Caption cues derived from the narration text a chapter was synthesized from.
+/** Caption cues derived from the narration text a step was synthesized from.
  *
  * The provider's word alignment is not available here: `narrate` caches clips
  * by text, and the cache keeps only the mp3 and its duration, so a cached
- * chapter has no `.words.json`. Cues therefore split the narration at sentence
- * boundaries and share out the chapter's audio duration by character count,
+ * step has no `.words.json`. Cues therefore split the narration at sentence
+ * boundaries and share out the step's audio duration by character count,
  * which is the same assumption the fake narrator makes about pace. */
-import type { Chapter } from "./schema";
-import type { ChapterTiming } from "./timeline";
+import type { FlatStep } from "./steps";
+import type { StepTiming } from "./timeline";
 
 export type Cue = {
-  chapterIndex: number;
+  stepIndex: number;
   text: string;
   from: number;
   durationInFrames: number;
@@ -46,21 +46,22 @@ export function splitNarration(narration: string): string[] {
 
 /** Cues for the whole walkthrough, in frame order.
  *
- * A cue never runs past its chapter's audio: `buildTimeline` pads each chapter
- * with 15 frames of silence at the end, and captions should be gone by then. */
+ * Cues cover a step's audio and nothing else: `buildTimeline` puts a lead of
+ * silence before each step's audio and a tail after it, and captions should
+ * be up only while the narration is. */
 export function buildCues(
-  chapters: Chapter[],
-  timeline: ChapterTiming[],
+  steps: FlatStep[],
+  timeline: StepTiming[],
   fps: number,
 ): Cue[] {
   const cues: Cue[] = [];
-  chapters.forEach((ch, chapterIndex) => {
-    const t = timeline[chapterIndex];
-    const texts = splitNarration(ch.narration);
+  steps.forEach((st, stepIndex) => {
+    const t = timeline[stepIndex];
+    const texts = splitNarration(st.narration);
     if (texts.length === 0) return;
     const span = Math.min(
-      Math.round((ch.audio.duration_ms / 1000) * fps),
-      t.durationInFrames,
+      Math.round((st.audio.duration_ms / 1000) * fps),
+      t.durationInFrames - t.lead,
     );
     const chars = texts.reduce((n, s) => n + s.length, 0);
     let used = 0;
@@ -70,7 +71,7 @@ export function buildCues(
         i === texts.length - 1
           ? Math.max(0, span - used)
           : Math.max(1, Math.round((text.length / chars) * span));
-      cues.push({ chapterIndex, text, from: t.from + used, durationInFrames });
+      cues.push({ stepIndex, text, from: t.from + t.lead + used, durationInFrames });
       used += durationInFrames;
     });
   });
