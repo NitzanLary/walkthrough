@@ -196,7 +196,7 @@ where the viewer sees it, without porting the camera math to Python for `validat
   - focus caps tighten: `zoom` ≤ 15 lines and every other action ≤ 30 lines
     (errors). *(My call. Today they are 20 and 60. Steps should frame what the
     narration talks about, usually 3–15 lines.)*
-  - the per-step ceiling is 20 s spoken, about 46 words at `MS_PER_WORD` (warning).
+  - the per-step ceiling is 20 s spoken, 45 words at `MS_PER_WORD` (warning: 20 000 ÷ 435).
     It replaces the 25 s chapter ceiling.
   - the total budget becomes `clamp(changed_lines × 0.9, 90, 900)` seconds
     (warning). *(My call: double today's rate, raise the cap from 10 to 15 minutes.
@@ -233,7 +233,7 @@ the cuts.
 usually 3–15. Use `show` when first arriving in a file, `zoom` for the lines that matter
 most, `scroll` to move further through the same file, and `highlight` to point at lines
 already in frame (no camera travel). A part usually has 2–6 steps. Each step's
-narration stays at or under 46 words.
+narration stays at or under 45 words.
 
 **Step 7: voice.** These are the rules the before/after below follows:
 - The audience is a developer fluent in the language, new to this codebase and to this
@@ -325,7 +325,7 @@ This is part of the `issue_26` walkthrough (the accessible player,
 > text. That starts here, in split narration. It cuts the text into sentences, and
 > hands any sentence too long for the caption bar to the wrap helper just above.
 >
-> **4.4** · zoom 57–64: Each sentence then needs its time on screen. Further down,
+> **4.4** · zoom 57–64: Each sentence then needs time on screen. Further down,
 > build cues takes one chapter at a time and first works out how much time it can
 > share out: the length of the speech, so captions are gone before the short silence
 > that ends each chapter.
@@ -400,7 +400,7 @@ That is a projection, and the comparison will measure it.
   about 1.2 s around a move and 1.7 s at a part boundary. The user tunes them after the
   comparison.
 - A `highlight` whose lines are out of frame gets its own framing and the longer lead.
-- Focus caps: `zoom` ≤ 15 lines, everything else ≤ 30. Each step's narration ≤ 46
+- Focus caps: `zoom` ≤ 15 lines, everything else ≤ 30. Each step's narration ≤ 45
   words.
 - Budget: `clamp(changed × 0.9, 90, 900)` s, as a guard against padding.
 - v1 files are rejected with a "regenerate" message. Version goes to 0.2.0.
