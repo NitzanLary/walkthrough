@@ -7,7 +7,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-TYPES = {"LOST", "JUMP", "WHY", "ORDER", "GAP", "MISMATCH"}
+TYPES = {"LOST", "JUMP", "WHY", "ORDER", "GAP", "MISMATCH",
+         "HOOK", "ORIENT", "MOVE", "DENSE", "RETELL"}
 SEVERITIES = {"blocks", "minor"}
 DECISIONS = {"FIX", "RULING", "N/A"}
 _RULING_NOTE = re.compile(r"reason:\s*\S.*cost if wrong:\s*\S", re.IGNORECASE)
@@ -16,7 +17,7 @@ _RULING_NOTE = re.compile(r"reason:\s*\S.*cost if wrong:\s*\S", re.IGNORECASE)
 @dataclass
 class Finding:
     id: str
-    chapter: str
+    where: str
     type: str
     severity: str
     text: str
@@ -41,7 +42,7 @@ def _sections(text: str) -> dict[str, list[str]]:
     return out
 
 
-FINDINGS_HEADER = ["ID", "Chapter", "Type", "Severity", "Finding"]
+FINDINGS_HEADER = ["ID", "Where", "Type", "Severity", "Finding"]
 TRIAGE_HEADER = ["ID", "Decision", "Note"]
 
 
@@ -90,7 +91,8 @@ def parse(text: str) -> tuple[dict[str, Finding], list[Decision], list[str]]:
 def violations(text: str) -> list[str]:
     """Problems found by these checks; empty means none of them fired.
 
-    Checks: a `## Findings` section with the exact Findings header; 5 cells
+    Checks: a `## Findings` section with the exact Findings header; a
+    non-blank `## Retell` section, even when there are no findings; 5 cells
     per finding, a known type and severity, unique IDs; a `## Triage` section
     with the exact Triage header whenever findings exist; 3 cells per triage
     row, a known decision and a non-empty note; exactly one triage row per
@@ -98,7 +100,10 @@ def violations(text: str) -> list[str]:
     RULING note; no `N/A` on a `blocks` finding. It does not check the Counts
     line, ID order, or whether a note is true."""
     findings, decisions, problems = parse(text)
-    if findings and "triage" not in _sections(text):
+    sections = _sections(text)
+    if not "".join(sections.get("retell", [])).strip():
+        problems.append("no '## Retell' section")
+    if findings and "triage" not in sections:
         return problems + ["findings exist but there is no '## Triage' section"]
     seen: dict[str, Decision] = {}
     for d in decisions:

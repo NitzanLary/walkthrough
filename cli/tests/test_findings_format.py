@@ -6,13 +6,14 @@ from findings_format import parse, violations
 REFS = Path(__file__).resolve().parents[2] / "skills/walkthrough/references"
 
 HEAD = ("# Listener findings\n\n## Findings\n\n"
-        "| ID | Chapter | Type | Severity | Finding |\n"
-        "|----|---------|------|----------|---------|\n")
+        "| ID | Where | Type | Severity | Finding |\n"
+        "|----|-------|------|----------|---------|\n")
+RETELL = "\n## Retell\n\nThe change adds a greeting helper so callers share one format.\n"
 TRIAGE = "\n## Triage\n\n| ID | Decision | Note |\n|----|----------|------|\n"
 
 
 def doc(findings: list[str], triage: list[str] | None = None) -> str:
-    text = HEAD + "".join(f"{r}\n" for r in findings)
+    text = HEAD + "".join(f"{r}\n" for r in findings) + RETELL
     if triage is not None:
         text += TRIAGE + "".join(f"{r}\n" for r in triage)
     return text
@@ -47,7 +48,28 @@ def test_triage_example_satisfies_every_rule():
 
 
 def test_nothing_important_needs_no_triage():
-    assert violations(HEAD + "\nnothing important\n") == []
+    assert violations(HEAD + "\nnothing important\n" + RETELL) == []
+
+
+def test_retell_section_is_required():
+    assert "no '## Retell' section" in violations(HEAD + "\nnothing important\n")
+    blank = HEAD + "\nnothing important\n\n## Retell\n\n"
+    assert "no '## Retell' section" in violations(blank)
+
+
+def test_new_types_are_known():
+    rows = [f"| F{i} | 2 | {t} | minor | x |"
+            for i, t in enumerate(["HOOK", "ORIENT", "MOVE", "DENSE", "RETELL"], 1)]
+    assert not any("unknown type" in p for p in violations(doc(rows)))
+
+
+def test_where_accepts_part_step_and_whole():
+    rows = ["| F1 | 2 | HOOK | minor | x |", "| F2 | 2.3 | MOVE | minor | y |",
+            "| F3 | — | GAP | minor | z |"]
+    triage = ["| F1 | FIX | a |", "| F2 | FIX | b |", "| F3 | FIX | c |"]
+    findings, _, problems = parse(doc(rows, triage))
+    assert problems == []
+    assert [f.where for f in findings.values()] == ["2", "2.3", "—"]
 
 
 def test_blocks_finding_cannot_be_na():
@@ -60,7 +82,7 @@ def test_ruling_needs_reason_and_cost():
     assert any("cost if wrong" in p for p in violations(text))
 
     text = doc(["| F1 | 2 | WHY | blocks | x |"],
-               ["| F1 | RULING | reason: shown in chapter 3 — cost if wrong: one pause |"])
+               ["| F1 | RULING | reason: shown in step 3.1 — cost if wrong: one pause |"])
     assert violations(text) == []
 
 
@@ -84,7 +106,8 @@ def test_unknown_values_and_malformed_rows_are_reported():
 
 
 def test_headerless_findings_table_is_not_sound():
-    text = "# Listener findings\n\n## Findings\n\n| F1 | 2 | WHY | blocks | x |\n"
+    text = ("# Listener findings\n\n## Findings\n\n| F1 | 2 | WHY | blocks | x |\n"
+            + RETELL)
     assert violations(text) != []
 
 

@@ -21,39 +21,51 @@ reviewing the code.
 
 ## Phase 1: blind
 
-Read `{MARKDOWN}`. Open no other file yet. Each `## N.` heading is one
-chapter; refer to chapters by that number N. Record:
+Read `{MARKDOWN}`. Open no other file yet. Each `## N.` heading is one part,
+and each `### N.M` heading inside it is one step. Refer to a part by its
+number N and to a step by N.M. Record:
 
-- `LOST`: a chapter you could not follow, and what you would need to know.
-- `JUMP`: a term, type, or function used before any chapter introduces it.
+- `LOST`: a step you could not follow, and what you would need to know.
+- `JUMP`: a term, type, or function used before any step introduces it.
 - `WHY`: a change described without its reason, where the reason matters to
   understanding it.
-- `ORDER`: a chapter that would make more sense elsewhere; say where.
+- `ORDER`: a step or part that would make more sense elsewhere; say where.
+- `HOOK`: a part starts without a reason to care.
+- `ORIENT`: a step's narration doesn't make clear which part of its excerpt
+  it means, or what the excerpt is.
+- `MOVE`: a step moves to other code without saying why.
+- `DENSE`: a step asks a newcomer to hold too many new names or ideas at
+  once.
+
+Write the `## Retell` section now, before reading the diff: 3–5 sentences on
+what changed, why, and how the pieces fit.
 
 ## Phase 2: reveal
 
 Now read `{DIFF}`. Record:
 
-- `GAP`: a meaningful change that no chapter explains. Ignore lockfiles,
+- `GAP`: a meaningful change that no step explains. Ignore lockfiles,
   generated code, and pure renames.
 - `MISMATCH`: narration that claims something its shown excerpt does not
   support.
 
-Phase 1 findings are final once written. Do not retract or soften them after
-reading the diff. A gap the diff fills for you is still a gap for a viewer,
-who never sees the diff.
+Phase 1 findings and the retell are final once written. Do not retract,
+soften, or correct them after reading the diff. A gap the diff fills for you
+is still a gap for a viewer, who never sees the diff.
 
 ## Rules
 
 - Do not judge correctness or hunt bugs.
-- Do not comment on wording, voice, or style.
+- Do not comment on wording for its own sake. Report wording only where it
+  stops a newcomer from following.
 - One finding per row, in one sentence, with no `|` characters.
 - Severity is `blocks` when a viewer would lose the thread and `minor` when
   a viewer would pause but recover.
-- Chapter is the `## N.` number, or `—` for the walkthrough as a whole.
+- Where is `N` for a part, `N.M` for a step, or `—` for the walkthrough as a
+  whole.
 - IDs are `F1`, `F2`, … in table order, with `blocks` rows first.
 - If nothing is worth reporting, leave the table empty and write
-  `nothing important` under it.
+  `nothing important` under it. Write the retell either way.
 
 ## Output
 
@@ -64,15 +76,24 @@ Write `{FINDINGS}` in exactly this shape. Keep the header rows as they are:
 
 ## Findings
 
-| ID | Chapter | Type | Severity | Finding |
-|----|---------|------|----------|---------|
-| F1 | 3 | WHY | blocks | Chapter 3 moves the cache into the request scope but never says why, and chapters 4 and 5 depend on that choice. |
-| F2 | 2 | JUMP | minor | Chapter 2 uses "tenant key" before any chapter defines it. |
+| ID | Where | Type | Severity | Finding |
+|----|-------|------|----------|---------|
+| F1 | 3 | WHY | blocks | Part 3 moves the cache into the request scope but never says why, and parts 4 and 5 depend on that choice. |
+| F2 | 2.2 | MOVE | blocks | Step 2.2 leaves the handler for config/limits.py without saying what it is looking for there. |
+| F3 | 2.1 | JUMP | minor | Step 2.1 uses "tenant key" before any step defines it. |
+| F4 | 3.2 | ORIENT | minor | Step 3.2 talks about "the second check" but its excerpt has three conditions and nothing says which one. |
+
+## Retell
+
+The branch adds per-tenant rate limiting to the API. Each request now takes a
+token from its tenant's bucket in the handler, and the bucket sizes come from
+a new limits config. The cache also moved into the request scope. Together
+they stop one busy tenant from slowing down the others.
 
 ## Counts
 
-LOST 0 · JUMP 1 · WHY 1 · ORDER 0 · GAP 0 · MISMATCH 0 — blocks 1 · minor 1
+LOST 0 · JUMP 1 · WHY 1 · ORDER 0 · HOOK 0 · ORIENT 1 · MOVE 1 · DENSE 0 · GAP 0 · MISMATCH 0 — blocks 2 · minor 2
 ```
 
-Then reply with only the Counts line. Do not repeat the findings in your
-reply; they are in the file.
+Then reply with only the Counts line. Do not repeat the findings or the
+retell in your reply; they are in the file.
