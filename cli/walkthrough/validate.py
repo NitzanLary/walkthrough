@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from . import CHAPTER_BUDGET_MS, MS_PER_WORD
+from . import STEP_BUDGET_MS, MS_PER_WORD
 from .schema import FileEntry, Walkthrough
 
 DRIFT_WINDOW = 20
@@ -127,12 +127,12 @@ def check_narration_budget(wt: Walkthrough) -> list[str]:
     for i, ch in enumerate(wt.chapters):
         words = len(ch.narration.split())
         est_ms = words * MS_PER_WORD
-        if est_ms <= CHAPTER_BUDGET_MS:
+        if est_ms <= STEP_BUDGET_MS:
             continue
         warnings.append(
             f"chapters[{i}] ({ch.id}): narration is {words} words, about "
-            f"{est_ms / 1000:.0f}s spoken, over the {CHAPTER_BUDGET_MS // 1000}s "
-            f"chapter ceiling ({CHAPTER_BUDGET_MS // MS_PER_WORD} words). Cut it "
+            f"{est_ms / 1000:.0f}s spoken, over the {STEP_BUDGET_MS // 1000}s "
+            f"chapter ceiling ({STEP_BUDGET_MS // MS_PER_WORD} words). Cut it "
             f"or split the chapter into a zoom + scroll pair.")
     return warnings
 

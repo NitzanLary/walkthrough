@@ -19,76 +19,6 @@
       "title": "AudioRef",
       "type": "object"
     },
-    "Chapter": {
-      "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "action": {
-          "enum": [
-            "overview",
-            "show",
-            "scroll",
-            "zoom",
-            "highlight",
-            "closing"
-          ],
-          "title": "Action",
-          "type": "string"
-        },
-        "file": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "File"
-        },
-        "focus": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Focus"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "narration": {
-          "title": "Narration",
-          "type": "string"
-        },
-        "audio": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/AudioRef"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "action",
-        "narration"
-      ],
-      "title": "Chapter",
-      "type": "object"
-    },
     "FileEntry": {
       "properties": {
         "path": {
@@ -245,6 +175,33 @@
       "title": "Meta",
       "type": "object"
     },
+    "Part": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "steps"
+      ],
+      "title": "Part",
+      "type": "object"
+    },
     "Stats": {
       "properties": {
         "files": {
@@ -267,11 +224,76 @@
       ],
       "title": "Stats",
       "type": "object"
+    },
+    "Step": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "overview",
+            "show",
+            "scroll",
+            "zoom",
+            "highlight",
+            "closing"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File"
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Focus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "narration": {
+          "title": "Narration",
+          "type": "string"
+        },
+        "audio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AudioRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "narration"
+      ],
+      "title": "Step",
+      "type": "object"
     }
   },
   "properties": {
     "version": {
-      "const": 1,
+      "const": 2,
       "title": "Version",
       "type": "integer"
     },
@@ -285,11 +307,11 @@
       "title": "Files",
       "type": "array"
     },
-    "chapters": {
+    "parts": {
       "items": {
-        "$ref": "#/$defs/Chapter"
+        "$ref": "#/$defs/Part"
       },
-      "title": "Chapters",
+      "title": "Parts",
       "type": "array"
     }
   },
@@ -297,7 +319,7 @@
     "version",
     "meta",
     "files",
-    "chapters"
+    "parts"
   ],
   "title": "Walkthrough",
   "type": "object"

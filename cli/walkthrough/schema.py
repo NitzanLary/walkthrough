@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 Action = Literal["overview", "show", "scroll", "zoom", "highlight", "closing"]
 FileStatus = Literal["added", "modified", "deleted", "renamed"]
 
-MAX_FOCUS_SPAN = 60
+MAX_FOCUS_SPAN = 30
 
 
 class Stats(BaseModel):
@@ -67,9 +67,8 @@ class AudioRef(BaseModel):
     duration_ms: int = Field(gt=0)
 
 
-class Chapter(BaseModel):
+class Step(BaseModel):
     id: str
-    title: str
     action: Action
     file: str | None = None
     focus: Focus | None = None
@@ -77,7 +76,7 @@ class Chapter(BaseModel):
     audio: AudioRef | None = None  # filled by CLI
 
     @model_validator(mode="after")
-    def _focus_rules(self) -> "Chapter":
+    def _focus_rules(self) -> "Step":
         if self.action in ("overview", "closing"):
             if self.file is not None or self.focus is not None:
                 raise ValueError(f"action '{self.action}' must not carry file/focus")
@@ -87,20 +86,39 @@ class Chapter(BaseModel):
         return self
 
 
+class Part(BaseModel):
+    id: str
+    title: str
+    steps: list[Step] = Field(min_length=1)
+
+
 class Walkthrough(BaseModel):
-    version: Literal[1]
+    version: Literal[2]
     meta: Meta
     files: list[FileEntry]
-    chapters: list[Chapter]
+    parts: list[Part]
+
+    def steps(self) -> list[Step]:
+        return [s for p in self.parts for s in p.steps]
+
+    def located_steps(self) -> list[tuple[str, Step]]:
+        return [(f"parts[{i}].steps[{j}] ({s.id})", s)
+                for i, p in enumerate(self.parts)
+                for j, s in enumerate(p.steps)]
 
     @model_validator(mode="after")
     def _unique_ids_and_paths(self) -> "Walkthrough":
         errors: list[str] = []
+        seen_parts: set[str] = set()
+        for p in self.parts:
+            if p.id in seen_parts:
+                errors.append(f"parts[]: duplicate part id '{p.id}'")
+            seen_parts.add(p.id)
         seen_ids: set[str] = set()
-        for c in self.chapters:
-            if c.id in seen_ids:
-                errors.append(f"chapters[]: duplicate id '{c.id}'")
-            seen_ids.add(c.id)
+        for s in self.steps():
+            if s.id in seen_ids:
+                errors.append(f"steps[]: duplicate step id '{s.id}'")
+            seen_ids.add(s.id)
         seen_paths: set[str] = set()
         for f in self.files:
             if f.path in seen_paths:

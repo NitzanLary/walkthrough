@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from walkthrough import CHAPTER_BUDGET_MS, MS_PER_WORD
+from walkthrough import STEP_BUDGET_MS, MS_PER_WORD
 from walkthrough.schema import FileEntry, Walkthrough
 from walkthrough.validate import (check_anchors, check_chapter_order,
                                   check_file_refs, check_focus_ranges,
@@ -120,7 +120,7 @@ def test_file_ref_and_range_checks():
 
 
 def test_narration_budget_warns_only_past_the_chapter_ceiling():
-    ceiling_words = CHAPTER_BUDGET_MS // MS_PER_WORD
+    ceiling_words = STEP_BUDGET_MS // MS_PER_WORD
     wt = filled_plan()
     wt.chapters[1].narration = " ".join(["word"] * ceiling_words)
     assert check_narration_budget(wt) == []

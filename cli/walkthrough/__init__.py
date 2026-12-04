@@ -8,6 +8,6 @@ AUDIO_DIR = WT_DIR / "audio"
 # 6:50 came back at 7:27, so plan and validate against the voice that actually
 # speaks (~138 wpm), not the faster one the rate card implies.
 MS_PER_WORD = 435
-# Per-chapter ceiling from the authoring rules; longer explanations split into a
+# Per-step ceiling from the authoring rules; longer explanations split into a
 # zoom + scroll pair rather than running as one static shot.
-CHAPTER_BUDGET_MS = 25_000
+STEP_BUDGET_MS = 20_000
