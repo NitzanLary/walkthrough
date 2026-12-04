@@ -20,28 +20,33 @@ export const AudioSchema = z.object({
   duration_ms: z.number().int().positive(),
 });
 
-export const ChapterSchema = z
+export const StepSchema = z
   .object({
     id: z.string(),
-    title: z.string(),
     action: z.enum(["overview", "show", "scroll", "zoom", "highlight", "closing"]),
     file: z.string().nullish(),
     focus: FocusSchema.nullish(),
     narration: z.string(),
     audio: AudioSchema,
   })
-  .superRefine((ch, ctx) => {
-    const bookend = ch.action === "overview" || ch.action === "closing";
-    if (bookend && (ch.file != null || ch.focus != null)) {
-      ctx.addIssue({ code: "custom", message: `${ch.id}: ${ch.action} chapters carry no file/focus` });
+  .superRefine((st, ctx) => {
+    const bookend = st.action === "overview" || st.action === "closing";
+    if (bookend && (st.file != null || st.focus != null)) {
+      ctx.addIssue({ code: "custom", message: `${st.id}: ${st.action} steps carry no file/focus` });
     }
-    if (!bookend && (ch.file == null || ch.focus == null)) {
-      ctx.addIssue({ code: "custom", message: `${ch.id}: ${ch.action} chapters require file and focus` });
+    if (!bookend && (st.file == null || st.focus == null)) {
+      ctx.addIssue({ code: "custom", message: `${st.id}: ${st.action} steps require file and focus` });
     }
   });
 
+export const PartSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  steps: z.array(StepSchema).min(1),
+});
+
 export const WalkthroughSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   meta: z.object({
     repo: z.string(),
     base: z.string(),
@@ -55,12 +60,13 @@ export const WalkthroughSchema = z.object({
     generated_at: z.string(),
   }),
   files: z.array(FileSchema),
-  chapters: z.array(ChapterSchema),
+  parts: z.array(PartSchema),
 });
 
 export type Walkthrough = z.infer<typeof WalkthroughSchema>;
-export type Chapter = z.infer<typeof ChapterSchema>;
+export type Step = z.infer<typeof StepSchema>;
+export type Part = z.infer<typeof PartSchema>;
 export type FileEntry = z.infer<typeof FileSchema>;
 export type Focus = z.infer<typeof FocusSchema>;
 export type AudioRef = z.infer<typeof AudioSchema>;
-export type Action = Chapter["action"];
+export type Action = Step["action"];

@@ -1,22 +1,84 @@
 import { describe, expect, it } from "vitest";
+import fixture from "../../fixtures/walkthrough.json";
 import { computeLineDiff, focusIndexRange } from "../diff";
+import { WalkthroughSchema } from "../schema";
+import { flattenSteps, layoutWalkthrough } from "../steps";
 import {
-  buildTimeline, cameraTarget, totalFrames, CODE_VIEW_H, LINE_H, diffSide, chapterTargets,
+  buildTimeline, cameraTarget, totalFrames, CODE_VIEW_H, LINE_H, diffSide, stepTargets,
   CHAR_W, CODE_VIEW_W, GUTTER_W, CONTEXT_LINES, SHOW_MAX_SCALE, dimFor, maxScaleForWidth,
-  LEAD_LINES, ZOOM_MIN_SCALE, WRAP_COLS,
+  LEAD_LINES, ZOOM_MIN_SCALE, WRAP_COLS, LEAD_MOVE, LEAD_STILL, LEAD_SLIDE, TAIL_STEP,
+  TAIL_PART, rowsInFrame, focusRows,
 } from "../timeline";
 
-const chapters = [
-  { id: "c1", audio: { duration_ms: 1000 } },
-  { id: "c2", audio: { duration_ms: 2500 } },
-] as never[];
+const lines120 = computeLineDiff("", Array.from({ length: 120 }, (_, i) => `l${i}`).join("\n") + "\n");
 
 describe("buildTimeline", () => {
-  it("chapter length is ceil(ms/1000*fps) + 15 and ranges do not overlap", () => {
-    const t = buildTimeline(chapters as never, 30);
-    expect(t[0]).toEqual({ id: "c1", from: 0, durationInFrames: 45 });
-    expect(t[1]).toEqual({ id: "c2", from: 45, durationInFrames: 90 });
-    expect(totalFrames(t)).toBe(135);
+  it("step length is lead + ceil(ms/1000*fps) + tail and ranges do not overlap", () => {
+    // One part of two code steps on different files: both move the camera.
+    const steps = [
+      { id: "s1", action: "show", file: "A", lastInPart: false, audio: { duration_ms: 1000 } },
+      { id: "s2", action: "show", file: "B", lastInPart: true, audio: { duration_ms: 2500 } },
+    ] as never[];
+    const targets = [{ y: 0, scale: 1 }, { y: -280, scale: 1 }];
+    const t = buildTimeline(steps, targets, 30);
+    expect(t[0]).toEqual({ id: "s1", from: 0, durationInFrames: LEAD_MOVE + 30 + TAIL_STEP, lead: LEAD_MOVE });
+    expect(t[1]).toEqual({ id: "s2", from: 66, durationInFrames: LEAD_MOVE + 75 + TAIL_PART, lead: LEAD_MOVE });
+    expect(t[1].from).toBe(t[0].from + t[0].durationInFrames);
+    expect(totalFrames(t)).toBe(66 + 126);
+  });
+
+  it("overview and closing lead by LEAD_SLIDE", () => {
+    const { steps, timeline } = layoutWalkthrough(WalkthroughSchema.parse(fixture), 30);
+    expect(steps[0].action).toBe("overview");
+    expect(timeline[0].lead).toBe(LEAD_SLIDE);
+    expect(steps[6].action).toBe("closing");
+    expect(timeline[6].lead).toBe(LEAD_SLIDE);
+    // The first code step after the overview moves the camera.
+    expect(timeline[1].lead).toBe(LEAD_MOVE);
+  });
+
+  it("a highlight inside the previous frame reuses it and leads by LEAD_STILL", () => {
+    const { steps, targets, timeline } = layoutWalkthrough(WalkthroughSchema.parse(fixture), 30);
+    expect(steps[4].id).toBe("c04b");
+    expect(steps[4].action).toBe("highlight");
+    expect(targets[4]).toBe(targets[3]);
+    expect(timeline[3].lead).toBe(LEAD_MOVE);
+    expect(timeline[4].lead).toBe(LEAD_STILL);
+  });
+
+  it("a highlight partly outside the previous frame is reframed as a show and leads by LEAD_MOVE", () => {
+    const data = {
+      files: [{ path: "A", before: "", after: lines120.map((l) => l.text).join("\n") + "\n", status: "added" }],
+      parts: [{
+        id: "p1", title: "One",
+        steps: [
+          { id: "z", action: "zoom", file: "A", focus: { start: 10, end: 14, anchor: "l9" }, audio: { duration_ms: 1000 } },
+          { id: "h", action: "highlight", file: "A", focus: { start: 13, end: 60, anchor: "l12" }, audio: { duration_ms: 1000 } },
+        ],
+      }],
+    } as never;
+    const steps = flattenSteps(data);
+    const targets = stepTargets(data, steps);
+    const focus = { start: 13, end: 60, anchor: "l12" };
+    expect(rowsInFrame(targets[0]!, ...focusRows(lines120, focus, "new"))).toBe(false);
+    expect(targets[1]).toEqual(cameraTarget(lines120, focus, "show", "new"));
+    expect(buildTimeline(steps, targets, 30)[1].lead).toBe(LEAD_MOVE);
+  });
+});
+
+describe("rowsInFrame", () => {
+  it("rowsInFrame is inclusive at both edges and false one row past either", () => {
+    // Scale 1 shows all 31 rows; y = -10 rows puts rows 10..40 in frame.
+    const flat = { y: -10 * LINE_H, scale: 1 };
+    expect(rowsInFrame(flat, 10, 40)).toBe(true);
+    expect(rowsInFrame(flat, 9, 40)).toBe(false);
+    expect(rowsInFrame(flat, 10, 41)).toBe(false);
+    // A zoomed frame of 15 rows starting at row 5 shows rows 5..19.
+    const scale = CODE_VIEW_H / (15 * LINE_H);
+    const zoomed = { y: -5 * LINE_H * scale, scale };
+    expect(rowsInFrame(zoomed, 5, 19)).toBe(true);
+    expect(rowsInFrame(zoomed, 4, 19)).toBe(false);
+    expect(rowsInFrame(zoomed, 5, 20)).toBe(false);
   });
 });
 
@@ -208,7 +270,7 @@ describe("diffSide", () => {
   });
 });
 
-describe("chapterTargets", () => {
+describe("stepTargets", () => {
   it("builds correct targets with highlight reuse and mixed file sides", () => {
     const fileA = Array.from({ length: 60 }, (_, i) => `a${i}`).join("\n") + "\n";
     const fileD = Array.from({ length: 40 }, (_, i) => `d${i}`).join("\n") + "\n";
@@ -217,16 +279,22 @@ describe("chapterTargets", () => {
         { path: "A", before: "", after: fileA, status: "added" },
         { path: "D", before: fileD, after: "", status: "deleted" },
       ],
-      chapters: [
-        { id: "overview", file: null, focus: null, action: "show", audio: { duration_ms: 1000 } },
-        { id: "zoomA", file: "A", focus: { start: 20, end: 25, anchor: "a19" }, action: "zoom", audio: { duration_ms: 1000 } },
-        { id: "highlightA", file: "A", focus: { start: 20, end: 25, anchor: "a19" }, action: "highlight", audio: { duration_ms: 1000 } },
-        { id: "showD", file: "D", focus: { start: 10, end: 15, anchor: "d9" }, action: "show", audio: { duration_ms: 1000 } },
-        { id: "closing", file: null, focus: null, action: "show", audio: { duration_ms: 1000 } },
+      parts: [
+        { id: "p1", title: "Overview", steps: [
+          { id: "overview", file: null, focus: null, action: "show", audio: { duration_ms: 1000 } },
+        ] },
+        { id: "p2", title: "Body", steps: [
+          { id: "zoomA", file: "A", focus: { start: 20, end: 25, anchor: "a19" }, action: "zoom", audio: { duration_ms: 1000 } },
+          { id: "highlightA", file: "A", focus: { start: 20, end: 25, anchor: "a19" }, action: "highlight", audio: { duration_ms: 1000 } },
+          { id: "showD", file: "D", focus: { start: 10, end: 15, anchor: "d9" }, action: "show", audio: { duration_ms: 1000 } },
+        ] },
+        { id: "p3", title: "Closing", steps: [
+          { id: "closing", file: null, focus: null, action: "show", audio: { duration_ms: 1000 } },
+        ] },
       ],
     } as never;
 
-    const targets = chapterTargets(data);
+    const targets = stepTargets(data, flattenSteps(data));
     expect(targets.length).toBe(5);
 
     // targets[0] and targets[4] should be null (overview and closing have no file/focus)

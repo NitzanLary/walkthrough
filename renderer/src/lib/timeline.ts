@@ -1,28 +1,57 @@
-import type { Action, Chapter, Focus, Walkthrough } from "./schema";
+import type { Action, Focus, Walkthrough } from "./schema";
 import { computeLineDiff, focusIndexRange, type LineInfo } from "./diff";
+import type { FlatStep } from "./steps";
 import { wrapLines, type VisualRow } from "./wrap";
 
-export type ChapterTiming = { id: string; from: number; durationInFrames: number };
+// Silence before a step's audio, in frames at 30 fps. A camera move gets time to
+// land before speech; a highlight in place only needs a beat.
+export const LEAD_MOVE = 30;
+export const LEAD_STILL = 9;
+export const LEAD_SLIDE = 15;
+// Silence after a step's audio. A part's last step holds longer to mark the boundary.
+export const TAIL_STEP = 6;
+export const TAIL_PART = 21;
 
-export function buildTimeline(chapters: Chapter[], fps: number): ChapterTiming[] {
+export type StepTiming = { id: string; from: number; durationInFrames: number; lead: number };
+
+export function leadFor(
+  step: FlatStep,
+  prev: FlatStep | null,
+  target: CameraTarget | null,
+  prevTarget: CameraTarget | null,
+): number {
+  if (step.action === "overview" || step.action === "closing") return LEAD_SLIDE;
+  const still =
+    prev !== null && prev.file === step.file && target !== null && prevTarget !== null &&
+    prevTarget.y === target.y && prevTarget.scale === target.scale;
+  return still ? LEAD_STILL : LEAD_MOVE;
+}
+
+export function buildTimeline(
+  steps: FlatStep[],
+  targets: (CameraTarget | null)[],
+  fps: number,
+): StepTiming[] {
   let from = 0;
-  return chapters.map((ch) => {
-    const durationInFrames = Math.ceil((ch.audio.duration_ms / 1000) * fps) + 15;
-    const t = { id: ch.id, from, durationInFrames };
+  return steps.map((st, i) => {
+    const lead = leadFor(st, steps[i - 1] ?? null, targets[i], targets[i - 1] ?? null);
+    const tail = st.lastInPart ? TAIL_PART : TAIL_STEP;
+    const durationInFrames = lead + Math.ceil((st.audio.duration_ms / 1000) * fps) + tail;
+    const t = { id: st.id, from, durationInFrames, lead };
     from += durationInFrames;
     return t;
   });
 }
 
-/** Index of the chapter that contains `frame`, clamped to the timeline. */
-export function chapterIndexAt(timeline: ChapterTiming[], frame: number): number {
+/** Index of the step that contains `frame`, clamped to the timeline. */
+export function stepIndexAt(timeline: StepTiming[], frame: number): number {
   for (let i = timeline.length - 1; i >= 0; i--) {
     if (frame >= timeline[i].from) return i;
   }
   return 0;
 }
 
-export function totalFrames(timeline: ChapterTiming[]): number {
+export function totalFrames(timeline: StepTiming[]): number {
   if (timeline.length === 0) return 0;
   const last = timeline[timeline.length - 1];
   return last.from + last.durationInFrames;
@@ -95,20 +124,34 @@ function widestFocusRow(rows: VisualRow[], a: number, b: number): number {
   return max;
 }
 
+/** First and last rendered row of `focus`, counting every row of a wrapped line. */
+export function focusRows(lines: LineInfo[], focus: Focus, side: "old" | "new"): [number, number] {
+  const { startOf } = wrapLines(lines, WRAP_COLS);
+  // Wrapping decouples the focus from its line count: the camera frames rendered
+  // rows, of which a wrapped line contributes several.
+  const [a, b] = focusIndexRange(lines, focus, side);
+  const first = Math.max(0, a);
+  const last = Math.min(Math.max(first, b), lines.length - 1);
+  return [startOf[first], startOf[last + 1] - 1];
+}
+
+/** Whether `target` shows every row from `top` to `bottom`, inclusive. */
+export function rowsInFrame(target: CameraTarget, top: number, bottom: number): boolean {
+  const step = LINE_H * target.scale;
+  const first = Math.round(-target.y / step);
+  // A whole number by snapScale; rounded only to absorb float error.
+  const visible = Math.round(CODE_VIEW_H / step);
+  return top >= first && bottom <= first + visible - 1;
+}
+
 export function cameraTarget(
   lines: LineInfo[],
   focus: Focus,
   action: Action,
   side: "old" | "new",
 ): CameraTarget {
-  const { rows, startOf } = wrapLines(lines, WRAP_COLS);
-  // Wrapping decouples the focus from its line count: the camera frames rendered
-  // rows, of which a wrapped line contributes several.
-  const [a, b] = focusIndexRange(lines, focus, side);
-  const first = Math.max(0, a);
-  const last = Math.min(Math.max(first, b), lines.length - 1);
-  const top = startOf[first];
-  const bottom = startOf[last + 1] - 1;
+  const { rows } = wrapLines(lines, WRAP_COLS);
+  const [top, bottom] = focusRows(lines, focus, side);
   const focusLines = bottom - top + 1;
   const zooming = action === "zoom";
   // Vertical fit. `zoom` fills the frame with the focus plus 40% breathing room;
@@ -152,7 +195,7 @@ export function diffSide(status: Walkthrough["files"][number]["status"]): "old" 
   return status === "deleted" ? "old" : "new";
 }
 
-export function chapterTargets(data: Walkthrough): (CameraTarget | null)[] {
+export function stepTargets(data: Walkthrough, steps: FlatStep[]): (CameraTarget | null)[] {
   const diffCache = new Map<string, LineInfo[]>();
   const linesFor = (path: string): LineInfo[] => {
     if (!diffCache.has(path)) {
@@ -162,22 +205,27 @@ export function chapterTargets(data: Walkthrough): (CameraTarget | null)[] {
     return diffCache.get(path)!;
   };
   const targets: (CameraTarget | null)[] = [];
-  data.chapters.forEach((ch, i) => {
-    if (!ch.file || !ch.focus) {
+  steps.forEach((st, i) => {
+    if (!st.file || !st.focus) {
       targets.push(null);
       return;
     }
-    const f = data.files.find((x) => x.path === ch.file)!;
-    if (ch.action === "highlight") {
-      const prev = data.chapters[i - 1];
+    const f = data.files.find((x) => x.path === st.file)!;
+    if (st.action === "highlight") {
+      // A highlight pulses lines in place, so it may only keep the previous framing
+      // when every highlighted row is already on screen.
+      const side = diffSide(f.status);
+      const lines = linesFor(st.file);
+      const prev = steps[i - 1];
+      const prevTarget = targets[i - 1];
       targets.push(
-        prev && prev.file === ch.file && targets[i - 1]
-          ? targets[i - 1]
-          : cameraTarget(linesFor(ch.file), ch.focus, "show", diffSide(f.status)),
+        prev && prev.file === st.file && prevTarget && rowsInFrame(prevTarget, ...focusRows(lines, st.focus, side))
+          ? prevTarget
+          : cameraTarget(lines, st.focus, "show", side),
       );
       return;
     }
-    targets.push(cameraTarget(linesFor(ch.file), ch.focus, ch.action, diffSide(f.status)));
+    targets.push(cameraTarget(linesFor(st.file), st.focus, st.action, diffSide(f.status)));
   });
   return targets;
 }
