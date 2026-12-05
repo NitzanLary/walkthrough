@@ -95,7 +95,7 @@ frees up. The cache moved into the request scope at the same time.
 
 ## Counts
 
-LOST 1 · JUMP 1 · WHY 1 · ORDER 0 · HOOK 0 · ORIENT 0 · MOVE 0 · DENSE 0 · GAP 1 · MISMATCH 0 — blocks 2 · minor 2
+LOST 1 · JUMP 1 · WHY 1 · ORDER 0 · HOOK 0 · ORIENT 0 · MOVE 0 · DENSE 0 · EAR 0 · GAP 1 · MISMATCH 0 — blocks 2 · minor 2
 
 ## Triage
 

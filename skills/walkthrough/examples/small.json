@@ -70,7 +70,7 @@
             "end": 22,
             "anchor": "def take(self) -> bool:"
           },
-          "narration": "Nothing refills the bucket in the background. Instead, the take method, highlighted here, catches up when asked: it adds tokens for the time since its last call, up to capacity, then spends a whole token if there is one."
+          "narration": "Nothing refills the bucket in the background. Instead, the take method, highlighted here, catches up when asked. It adds tokens for the time since its last call, up to capacity. Then it spends a whole token, if there is one."
         }
       ]
     },
@@ -87,7 +87,7 @@
             "end": 39,
             "anchor": "class RateLimiter:"
           },
-          "narration": "One shared bucket would let a client drain everyone's allowance, the problem we started with. So just below, this second class, the limiter, keeps a bucket for each key, made the first time that key appears."
+          "narration": "One shared bucket would let a client drain everyone's allowance, the problem we started with. So just below, a second class, the limiter, keeps one bucket per key. It makes each bucket the first time that key appears."
         }
       ]
     },
@@ -115,7 +115,7 @@
             "end": 40,
             "anchor": "if not allowed:"
           },
-          "narration": "When that key's bucket is empty, these lines stop the request before any route runs. The client gets status 429, too many requests, and a header saying how long to wait."
+          "narration": "When that key's bucket is empty, these lines stop the request before any route runs. The client gets status four twenty-nine, too many requests, and a header saying how long to wait."
         }
       ]
     },
@@ -132,7 +132,7 @@
             "end": 18,
             "anchor": "import time"
           },
-          "narration": "Refill takes real time, and tests should not wait for it. So this new test file swaps in a clock each test moves by hand. The tests check refill, drain a key to a 429, and show two keys never share a bucket."
+          "narration": "Refill takes real time, and tests should not wait for it. So this new test file swaps in a clock each test moves by hand. The tests check refill, drain a key until it is refused, and show two keys never share a bucket."
         }
       ]
     },
@@ -145,7 +145,7 @@
           "action": "closing",
           "file": null,
           "focus": null,
-          "narration": "So one client can no longer exhaust the API for everyone: each key draws on its own refilling bucket, checked before any route runs."
+          "narration": "So one client can no longer exhaust the API for everyone. Each key draws on its own refilling bucket, checked before any route runs."
         }
       ]
     }

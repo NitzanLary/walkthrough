@@ -169,5 +169,7 @@ def test_skill_md_states_the_story_rules():
     for phrase in ("Open each part with its hook", "says what is on screen",
                    "Every move gives its reason", "Link back to an earlier part",
                    "Explain a hard line by what it does for the program",
-                   "State the idea before its name", "## Sample narration"):
+                   "State the idea before its name", "## Sample narration",
+                   "running example", "follows from the one before by *but* or *so*",
+                   "Write for the ear", "20 words or fewer"):
         assert phrase in text, phrase

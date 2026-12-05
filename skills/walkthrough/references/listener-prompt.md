@@ -23,7 +23,8 @@ reviewing the code.
 
 Read `{MARKDOWN}`. Open no other file yet. Each `## N.` heading is one part,
 and each `### N.M` heading inside it is one step. Refer to a part by its
-number N and to a step by N.M. Record:
+number N and to a step by N.M. Judge each step's narration as a viewer hears
+it: once, at speaking pace, with no rewinding. Record:
 
 - `LOST`: a step you could not follow, and what you would need to know.
 - `JUMP`: a term, type, or function used before any step introduces it.
@@ -33,9 +34,13 @@ number N and to a step by N.M. Record:
 - `HOOK`: a part starts without a reason to care.
 - `ORIENT`: a step's narration doesn't make clear which part of its excerpt
   it means, or what the excerpt is.
-- `MOVE`: a step moves to other code without saying why.
+- `MOVE`: a step moves to other code without saying why, or follows the
+  step before with no reason, so the two read as "and then".
 - `DENSE`: a step asks a newcomer to hold too many new names or ideas at
   once.
+- `EAR`: a sentence that is hard to follow when heard once: too long, built
+  around a nested clause, awkward read aloud (a number, symbol or acronym),
+  or using "it" or "this" for something named in an earlier step.
 
 Write the `## Retell` section now, before reading the diff: 3–5 sentences on
 what changed, why, and how the pieces fit.
@@ -92,7 +97,7 @@ they stop one busy tenant from slowing down the others.
 
 ## Counts
 
-LOST 0 · JUMP 1 · WHY 1 · ORDER 0 · HOOK 0 · ORIENT 1 · MOVE 1 · DENSE 0 · GAP 0 · MISMATCH 0 — blocks 2 · minor 2
+LOST 0 · JUMP 1 · WHY 1 · ORDER 0 · HOOK 0 · ORIENT 1 · MOVE 1 · DENSE 0 · EAR 0 · GAP 0 · MISMATCH 0 — blocks 2 · minor 2
 ```
 
 Then reply with only the Counts line. Do not repeat the findings or the

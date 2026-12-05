@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 
 TYPES = {"LOST", "JUMP", "WHY", "ORDER", "GAP", "MISMATCH",
-         "HOOK", "ORIENT", "MOVE", "DENSE", "RETELL"}
+         "HOOK", "ORIENT", "MOVE", "DENSE", "EAR", "RETELL"}
 SEVERITIES = {"blocks", "minor"}
 DECISIONS = {"FIX", "RULING", "N/A"}
 _RULING_NOTE = re.compile(r"reason:\s*\S.*cost if wrong:\s*\S", re.IGNORECASE)

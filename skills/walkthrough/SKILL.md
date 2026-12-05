@@ -50,20 +50,25 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    `.walkthroughignore` file in the repo root (gitignore syntax). List every
    excluded path in `meta.skipped`.
 
-4. **Tell it as a story.** Group steps into parts, and order the parts the
-   way a newcomer comes to understand the idea, not by kind of code:
-   1. *Overview* (one `overview` step): the problem from the viewer's side.
-      What was missing or wrong before, why it matters, and the shape of the
-      answer in one sentence. No list of files.
+4. **Tell it as a story.** First choose one running example: a single
+   concrete case the change handles, such as one client sending fifty
+   requests a second, or one key press in an empty file. A case the viewer
+   already holds makes each abstraction after it easier to place. Then group
+   steps into parts, and order the parts the way a newcomer comes to
+   understand the idea, not by kind of code:
+   1. *Overview* (one `overview` step): the problem from the viewer's side,
+      shown on the running example. What was missing or wrong before, why it
+      matters, and the shape of the answer in one sentence. No list of files.
    2. The problem made concrete, in the code or behavior where it shows.
    3. The central idea of the answer.
-   4. The path through the code: follow one concrete example, such as one
-      request or one key press, in call order.
+   4. The path through the code: follow the running example in call
+      order.
    5. Edge cases.
    6. How the tests show it works: what they assert, not line by line.
    7. Incidental changes (renames, cleanup) as one brief part.
-   8. *Closing* (one `closing` step): return to the opening problem and say
-      how the pieces fit together.
+   8. *Closing* (one `closing` step): return to the opening problem, replay
+      the running example with the change in place, and say how the pieces
+      fit together.
 
    Leave out a part the change does not need. Each part gets a short title
    that names its idea, not its file; it shows on screen as the part begins.
@@ -96,6 +101,11 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    - Every move gives its reason, either at the end of the step before it or
      at the start of the step itself ("So captions come from the one thing
      every clip does have: its text. That starts here…").
+   - Each step follows from the one before by *but* or *so*: it either
+     complicates what came before or follows from it. If the honest link is
+     "and then", the steps are a list: reorder them, merge them, or say the
+     reason that connects them. This is a test of the link, not a word to
+     say, so do not open every step with "So".
    - State the idea before its name. Name an identifier only when the viewer
      needs it to find something on screen, and say it as words ("build
      cues"). Never read paths, punctuation or types aloud.
@@ -103,10 +113,24 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
    - Link back to an earlier part when it explains this one.
    - Explain a hard line by what it does for the program, in everyday terms,
      then give the detail.
+   - Show the instance before the rule: first what happens to the running
+     example, then the general behavior.
    - "We", "you", "here" and "notice" are allowed. Never mention the
      narrator, the tool or the agent. Every claim must be supported by the
      code shown or the change's history. No hype, no hedging, no filler. A
      rhetorical question is allowed only as a part's hook.
+
+   **Write for the ear.** The viewer hears each sentence once, at speaking
+   pace, and cannot reread it.
+   - Keep sentences to 20 words or fewer, with one idea each and the main
+     clause first.
+   - Write numbers, status codes and symbols the way a developer says them:
+     "four twenty-nine", not "429". Spell out an acronym the first time it is
+     said, unless developers say it as a word, as with "JSON".
+   - No em dashes, parentheses or semicolons in narration. The voice pauses
+     in the wrong place on them, or the viewer loses the aside.
+   - "It", "this" and "that" point only at something named in the same step.
+     At the start of a step, name the thing again.
 
    `## Sample narration` at the end of this file shows these rules applied
    to one part. Match its voice, not its content.
@@ -193,8 +217,12 @@ Schema: `schema.json` (next to this file). Worked example: `examples/small.json`
     6. The first sentence after every camera move says what is on screen.
        Only the part's hook or the move's reason may come before it, as in
        `## Sample narration`.
-    7. Every move gives its reason.
-    8. The closing returns to the overview's problem.
+    7. Every move gives its reason, and every step follows from the one
+       before by *but* or *so*, never *and then*.
+    8. The overview introduces the running example, and the closing returns
+       to the overview's problem and replays it.
+    9. Every sentence is 20 words or fewer, and every number, code and
+       acronym is written as it is spoken.
 
     Do not re-review after fixing; the listener pass is the next check.
 
@@ -309,18 +337,19 @@ the camera action and the lines in focus.
   change depending on the cache.
 - **4.3** · zoom 38–45: So captions come from the one thing every clip does
   have: its text. That starts here, in split narration. It cuts the text
-  into sentences, and hands any sentence too long for the caption bar to the
-  wrap helper just above.
+  into sentences. Any sentence too long for the caption bar goes to the wrap
+  helper just above.
 - **4.4** · zoom 57–64: Each sentence then needs time on screen. Further
-  down, build cues takes one section at a time and first works out how much
-  time it can share out: the length of the speech, so captions are gone
-  before the short silence that ends each section.
-- **4.5** · scroll 65–75: Everything after that relies on the guess the
-  comment at the top named: a longer sentence takes longer to say. Each
-  sentence gets time in proportion to its length, and the last one takes
+  down, build cues takes one section at a time. First it works out how much
+  time it can share out. That is the length of the speech, so captions are
+  gone before the short silence that ends each section.
+- **4.5** · scroll 65–75: The rest of build cues rests on the guess the
+  opening comment named: a longer sentence takes longer to say. Each
+  sentence gets time in proportion to its length. The last one takes
   whatever is left, so captions never leave a gap or overlap.
 
 What each step does: 4.1 hooks with a question, then says what is on
 screen. 4.2 gives the reason by pointing at three lines without moving the
-camera. 4.3 opens with the reason for the move. 4.4 names the next need
-before the code that meets it. 4.5 links back to the comment from 4.1.
+camera, and turns on *but*. 4.3 opens with the reason for the move, a *so*.
+4.4 names the next need before the code that meets it. 4.5 links back to the
+comment from 4.1. No sentence runs past 20 words.

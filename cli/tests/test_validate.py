@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -393,6 +394,15 @@ def test_small_example_obeys_step_caps():
     wt = Walkthrough.model_validate(data)
     assert check_zoom_span(wt) == []
     assert [st.id for st in wt.steps() if len(st.narration.split()) > 60] == []
+
+
+def test_small_example_is_written_for_the_ear():
+    data = json.loads((REPO / "skills/walkthrough/examples/small.json").read_text())
+    wt = Walkthrough.model_validate(data)
+    for st in wt.steps():
+        for sentence in re.split(r"(?<=[.?!])\s+", st.narration):
+            assert len(sentence.split()) <= 20, (st.id, sentence)
+        assert not re.search(r"[0-9—();]", st.narration), st.id
 
 
 def test_small_example_has_a_multi_step_part():
