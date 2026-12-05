@@ -59,7 +59,7 @@ def test_retell_section_is_required():
 
 def test_new_types_are_known():
     rows = [f"| F{i} | 2 | {t} | minor | x |"
-            for i, t in enumerate(["HOOK", "ORIENT", "MOVE", "DENSE", "RETELL"], 1)]
+            for i, t in enumerate(["HOOK", "ORIENT", "MOVE", "DENSE", "EAR", "RETELL"], 1)]
     assert not any("unknown type" in p for p in violations(doc(rows)))
 
 
